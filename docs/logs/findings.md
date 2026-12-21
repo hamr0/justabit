@@ -14,6 +14,29 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-21 — OAuth WG: TARA comments on -04 (budgets, concurrency, revocation) received and answered; four -05 commitments
+
+### Evidence
+
+- Received 2026-12-13 on the OAuth list from Sai Manjunath Reddy Katha
+  (TARA): `ietf/v5/docs/oauth-wg-tara-comments-received-2026-12-13.md`.
+- The user's reply, pasted 2026-12-21, send date not given:
+  `ietf/v5/docs/oauth-wg-tara-reply-sent-2026-12.md`.
+- The reply was checked against the posted -04: section numbers 3, 10.1-10.4,
+  17 and Appendix B match; §3 excludes per-call argument binding and cites
+  RFC 9396; §17 says the profile defines no revocation. Not checked: that
+  RFC 9396 work on value limits is "already being discussed on the list".
+
+### Commitments made in the reply (for -05; no ietf/v6 working copy yet)
+
+1. Appendix B: a concurrent-admission case: N simultaneous requests against
+   a budget of N-1, exactly one rejected.
+2. §10.4: say that counts do not bound value, as it already says for read
+   size, and point to RFC 9396 for value limits. No value-weighted budget.
+3. §17 (and §10): an optional MAY, a verifier-local revoked flag keyed on
+   the §10.3 chain identifier, with the per-verifier caveat of §10.4.
+4. Automatic suspension after repeated denials is left to operator policy.
+
 ## 2026-11-26 — CAMARA v3 posted: Governance#220, a #705 update, a SimSwapTimeFrame#4 note; PR #43 merged
 
 ### Evidence
