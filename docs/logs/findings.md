@@ -14,6 +14,49 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-21 — OAuth WG: Jonghak Na on the Attestation Issuer role; issuers open per jurisdiction, one answer shape; three -05 commitments
+
+### Evidence
+
+- Received on or before 2026-12-21 (no date given):
+  `ietf/v5/docs/oauth-wg-jonghak-issuer-received-2026-12.md`. Accredited
+  Korean CAs (Electronic Signature Act) and EU QTSPs already verify legal
+  real-name identity; asks whether issuer trustworthiness can be stated, and
+  whether the floor answer should point to the person's signed grant. His
+  linked list message (read 2026-12-21) proposes a use case on
+  draft-chen-oauth-agent-authz-use-cases: agent grants signed with a legally
+  recognized e-signature, a broker checking each order against a KRW limit.
+- The user's reply, confirmed copied as is from the session draft:
+  `ietf/v5/docs/oauth-wg-jonghak-issuer-reply-sent-2026-12.md`.
+
+### Decision
+
+- The first draft said accreditation and liability would not be stated. The
+  user disagreed: the issuer must be open per country, using whatever
+  accreditation that country requires, as CAMARA and zkagent already are.
+  Settled as: the issuer and its accreditation are open per jurisdiction; the
+  answer shape is fixed (a signed yes/no, bound to the verifier's nonce, with
+  an expiry), so one verifier can accept issuers from many countries and no
+  raw value is disclosed. No registry of accreditation schemes.
+- The floor answer stays a bare yes/no; it does not point to the grant,
+  because a grant reference identifies the person to every verifier (-04
+  Section 1). A broker can keep the verifier-derived chain identifier
+  (Section 10.3) next to the signed grant. Per-order checks are per-call
+  argument binding, left to RFC 9396 (same answer as to TARA on value).
+- No update to the TARA reply: nothing told to Sai changes.
+
+### Commitments made in the reply (for -05)
+
+1. Section 2: the Attestation Issuer role is open per jurisdiction; the
+   answer shape is fixed.
+2. At Section 13 step 5: the trust source is where a deployment applies its
+   jurisdiction's accreditation and liability rules; the draft does not
+   define how an issuer checks the person.
+3. Appendix A: a new direction, an accredited CA or QTSP. Lacks today: an
+   online service that signs a yes/no bound to the verifier's nonce. Keep
+   both limits: the issuer-side query log (Section 14), and that a real-name
+   check shows who holds the certificate, not who controls the agent now.
+
 ## 2026-12-21 — OAuth WG: TARA comments on -04 (budgets, concurrency, revocation) received and answered; four -05 commitments
 
 ### Evidence
