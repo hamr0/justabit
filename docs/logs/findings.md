@@ -14,6 +14,69 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-22 — Thomas Madaras (OAuth WG) and Daniel Hill (Arcaeon) answered; the one -05 change list
+
+### Evidence
+
+- Thomas Madaras, OAuth list, 2026-12-21:
+  `ietf/v5/docs/oauth-wg-madaras-binding-received-2026-12-21.md`; the reply:
+  `ietf/v5/docs/oauth-wg-madaras-binding-reply-sent-2026-12.md`. His three
+  drafts (GNA, PRE-RCT, HAE, all -00) were read in full: expired June 2026,
+  no mention of delegation or a chain. The IETF IPR search page blocked the
+  automated read, so IPR on them is NOT checked.
+- Daniel Hill, direct email, four messages:
+  `ietf/v5/docs/arcaeon-correspondence-2026-12.md`. His README (arcaeon
+  0.11.1) was read, not run: the chain has no key, so a full rewrite from the
+  first row verifies; only a pin held outside catches it.
+- The Jonghak reply record says date and channel were not given. The list
+  archive now shows both: 2026-12-21, OAuth list,
+  https://mailarchive.ietf.org/arch/msg/oauth/yyIXUXRWyYZraCVNWNVVuDMjjEk/
+  (it also carries a second sign-off line, "Ciao, Amr"). His question:
+  https://mailarchive.ietf.org/arch/msg/oauth/IEu6RiBE92iP62vL9rLvQl_UeL8/
+
+### The -05 change list (replaces the lists in the two 2026-12-21 entries)
+
+Promised in public or in a reply:
+
+1. Appendix B: concurrent-admission case, N simultaneous requests against a
+   budget of N-1, exactly one rejected. (Sai)
+2. Section 10.4: counts do not bound value; point to RFC 9396. (Sai)
+3. Sections 10 and 17: optional MAY, a revoked flag keyed on the chain
+   identifier, local to one verifier, and the text says so. A revoked chain
+   gets the uniform rejection of Section 13. (Sai, Thomas)
+4. Section 2: the Attestation Issuer is open per jurisdiction; the answer
+   shape is fixed. (Jonghak)
+5. Section 13 step 5: the trust source is where a deployment applies its
+   accreditation and liability rules; the draft does not define how an issuer
+   checks the person. (Jonghak)
+6. Appendix A: a new direction, an accredited CA or QTSP, with what it lacks
+   and its two limits. (Jonghak)
+
+Told to someone as the draft's position, but -04 does not state it:
+
+7. Section 10.2: a count spent at admission is not restored when the call
+   fails or its outcome is unknown. (Daniel)
+8. Section 3 or 6: authentication is out of scope. (Sai)
+
+Not promised, for the user to decide:
+
+9. Section 3: one sentence, a receipt or record can carry the chain
+   identifier; a signature over both is what binds them.
+10. Section 10.3: read the OAuth list thread "Grant identifier for delegated
+    grants" (from 2026-12-18) and state how the chain identifier relates.
+11. Section 10.4: one limit across several verifiers by splitting the budget
+    at delegation. Needs a link bound to one verifier, which -04 lacks.
+12. Appendix A direction 4: add fwdloop.
+
+At opening: re-check the version of every cited draft.
+
+### Decided against
+
+A value-weighted budget; automatic suspension; a grant pointer in the floor
+answer; a requirement that binds the chain to the action, policy decision and
+receipt; defining records; a promise to cite GNA, PRE-RCT or HAE; adding
+Arcaeon to bareloop.
+
 ## 2026-12-21 — OAuth WG: Jonghak Na on the Attestation Issuer role; issuers open per jurisdiction, one answer shape; three -05 commitments
 
 ### Evidence
