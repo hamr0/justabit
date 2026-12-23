@@ -234,6 +234,10 @@ ietf/v5/docs/      FROZEN record of -04, SUBMITTED and posted
                    calls, five APIs); change-plan-04.md is the approved
                    plan; the -04 XML is byte-identical to the posted
                    bytes; no poc/ copy: -04 still cites ietf/v4/poc
+ietf/v6/docs/      WORKING copy of -05, NOT submitted: opened 2026-12-23
+                   as the posted -04 with only the revision stamps
+                   changed; change-plan-05.md is the approved plan
+                   (simplified scope, four rule changes); no poc/ copy
 .claude/           local session context (gitignored — never publish)
 ```
 <!-- DEV_RULES:START -->
