@@ -203,7 +203,8 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           verifier MUST be able to read the scope, floor, expiry, Delegate
           key, and signature of each link before it evaluates the chain.
           Any intermediary that can read HTTP headers can read this field,
-          so a link MUST NOT carry personal data.
+          so a link MUST NOT carry personal data. A verifier MUST reject a
+          link that has the same key twice in one object.
         </t>
       </section>
 
@@ -216,15 +217,29 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           (<tt>@method</tt>), the target (<tt>@target-uri</tt>), and, if
           the request has content, the Content-Digest field
           <xref target="RFC9530"/>. Without these, a signature could be
-          moved to another call. The signature MUST include the
-          <tt>keyid</tt>, <tt>alg</tt>, <tt>created</tt>,
+          moved to another call. If the signature covers Content-Digest,
+          the verifier MUST compare that field with the content received,
+          also when no content was received. The signature MUST include
+          the <tt>keyid</tt>, <tt>alg</tt>, <tt>created</tt>,
           <tt>expires</tt>, and <tt>nonce</tt> parameters, and the
-          <tt>tag</tt> "agent-delegation". A verifier MUST reject a
-          request whose signature has expired. It MUST reject an x call
-          whose nonce it has already seen before that expiry, and SHOULD
-          do the same for other calls. A verifier that needs a nonce of
-          its own choosing SHOULD ask for it with the Accept-Signature
+          <tt>tag</tt> "agent-delegation". A verifier that needs a nonce
+          of its own choosing SHOULD ask for it with the Accept-Signature
           field.
+        </t>
+        <t>
+          The verifier uses the signature with the tag "agent-delegation",
+          and MUST reject a request that does not have exactly one. It
+          takes the key from L(n), and MUST NOT use <tt>keyid</tt> to
+          choose another.
+        </t>
+        <t>
+          A verifier MUST reject a request whose signature has expired. It
+          MUST reject an x call whose nonce it has already seen before
+          that expiry, and SHOULD do the same for other calls. It MUST
+          check and record the nonce in the same step, so that two copies
+          sent at the same time cannot both be admitted. It keeps each
+          nonce until the signature expires, so it SHOULD set a maximum
+          time between <tt>created</tt> and <tt>expires</tt>.
         </t>
         <t>
           The nonce of this signature binds one HTTP message. The nonce of
@@ -251,7 +266,8 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           Each link MUST name the public key of its Delegate. The
           signature of a link MUST cover its scope, floor, expiry, and
           Delegate key and, for every link after the root, the SHA-256
-          digest of the parent link as sent. A link therefore cannot be
+          digest of the parent link. The digest is over the decoded bytes
+          of the parent in the header field. A link therefore cannot be
           moved under another parent. The key that signs L(0) MUST come
           from the verifier's trust source, and never from the message.
           For every link L(i) after the root:
@@ -275,7 +291,12 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           <li>
             <t>
               it MUST be signed with the key that L(i-1) names for its
-              Delegate.
+              Delegate;
+            </t>
+          </li>
+          <li>
+            <t>
+              its parent digest MUST be equal to the digest of L(i-1).
             </t>
           </li>
         </ol>
@@ -297,10 +318,11 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <t>
           The Service sets the base floor. Where the Service does not
           verify this profile, the party that runs the verifier sets it,
-          for its own verifier only. The base floor says which classes of
-          call need a chain, the highest class it allows, any counts, and
-          any checks. A call that the Service accepts without a chain is
-          outside this document.
+          for its own verifier only. The base floor gives the highest
+          class it allows, any counts, and any checks. The Service also
+          decides which classes of call need a chain. A call without a
+          chain does not enter the steps of <xref target="verification"/>:
+          the Service admits or refuses it by its own rules.
         </t>
         <t>
           A floor has five members, all optional: actionClass, rBudget,
@@ -374,9 +396,12 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           same step, so that two requests at the same time cannot both use
           the last call. Links with the same root share the count, so one
           Delegate can use calls that another expected. A Delegator that
-          does not want this starts separate chains. A call that was
-          admitted stays counted if it fails or if its result is not
-          known.
+          does not want this starts a separate chain with a new Delegate
+          key. A new key is needed because some signature algorithms give
+          the same signature, and so the same chain identifier, for the
+          same content. A call that was admitted when no limit applied is
+          not counted. A counted call stays counted if it fails or if its
+          result is not known.
         </t>
         <t>
           Counts are kept per verifier. N verifiers that share no state
@@ -420,7 +445,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <t>
           The verifier derives the chain identifier itself: the SHA-256
           digest <xref target="RFC6234"/> of the signature bytes of L(0),
-          as sent. It MUST NOT take the identifier from the request. Every
+          as sent. It MUST NOT take the identifier from the request. As
+          text, for example in a signed answer, the identifier is written
+          in base64url without padding <xref target="RFC7515"/>. Every
           link of a chain gives the same identifier, so a new child link
           does not give a new count.
         </t>
@@ -469,7 +496,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           <xref target="RFC6454"/>, and menu, an object whose keys have
           the form "METHOD path-template". A segment such as {callId}
           stands for exactly one non-empty path segment. The signature
-          algorithm is Ed25519, and no other is accepted.
+          algorithm (alg) is Ed25519 <xref target="RFC9864"/>, and no
+          other is accepted. A menu that has the same key twice in one
+          object, or a class other than r, w, or x, is not trusted.
         </t>
         <t>
           A menu is signed by the Service or, if the Service has none, by
@@ -481,10 +510,17 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <t>
           Where a trusted menu names the call, its class replaces the
           method default. The method and the number of segments MUST
-          match, and the key with the most literal segments wins. If no
-          key matches, if there is a tie, if the signature fails, or if
-          iss is not the origin of the request, the method default
-          applies.
+          match, and the key with the most literal segments wins. If there
+          is a tie, the highest class among the tied keys applies. If no
+          key matches, if the menu is not trusted, or if iss is not the
+          origin of the request, the method default applies.
+        </t>
+        <t>
+          The verifier compares the path of the request as it was
+          received. It MUST reject a request whose path has a dot segment
+          ("." or "..") or a percent-encoded unreserved character
+          <xref target="RFC3986"/>, such as %2e for a dot. Otherwise the
+          verifier and the Service could read two different paths.
         </t>
         <t>
           A verifier MUST NOT build or change a menu while it admits a
@@ -569,7 +605,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           </li>
         </ol>
         <t>
-          A verifier MUST reject an answer that has the same key twice.
+          A verifier MUST reject an answer that has the same key twice in
+          one object, or a member that the verifier does not know. The
+          verifier makes a new nonce for each answer that it asks for.
         </t>
         <t>
           The answer is about the party that signed L(0). How the
@@ -636,7 +674,8 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           <t>
             Verify the signature of L(0) with a key from the trust source,
             and of each later link with the key named in the link before
-            it.
+            it. For each link after the root, reject unless its parent
+            digest is the SHA-256 digest of the link before it.
           </t>
         </li>
         <li>
@@ -673,16 +712,17 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <li>
           <t>
             For each check, verify a signed answer from an Attestation
-            Issuer that is trusted for that check. Reject unless the nonce
-            and the chain identifier match, the answer has not expired,
-            and the result is yes.
+            Issuer that is trusted for that check. Reject unless the name
+            of the check, the nonce, and the chain identifier match, the
+            answer has not expired, and the result is yes.
           </t>
         </li>
         <li>
           <t>
             Find the class of the call (<xref target="action-class"/>).
-            Reject if it is higher than the class allowed, or if it is x
-            and the nonce of the request signature was seen before.
+            Reject if it is higher than the class allowed. Then check and
+            record the nonce of the request signature in one step. Reject
+            if the call is x and the nonce was seen before.
           </t>
         </li>
         <li>
@@ -766,15 +806,19 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <strong>justabit proof of concept.</strong> Node.js code at
         <eref target="https://github.com/hamr0/justabit"/> tests signed
         answers in 114 cases (<tt>camara/v2/poc</tt>): the signature, the
-        nonce, the expiry, the refusal, and the rejection of raw data. It
-        also tests the tighten-only rule in 26 cases
-        (<tt>ietf/v4/poc</tt>), but on the list of telecom conditions that
-        earlier revisions used, not on named checks. All passed on
-        2026-10-22. No code tests the new rules of this revision: the
-        Delegate key in each link, the chain identifier in an answer,
-        named checks, and the base floor of the Service. No code
-        implements the header field, the request signature, the menu, or
-        the counts, or runs the vectors in <xref target="vectors"/>.
+        nonce, the expiry, the refusal, and the rejection of raw data. All
+        passed on 2026-10-22. The answers have the format of an earlier
+        revision, without a chain identifier.
+      </t>
+      <t>
+        A second program (<tt>ietf/v6/poc</tt>) tests the verification
+        steps of <xref target="verification"/> and runs the vectors of
+        <xref target="vectors"/>. For each vector that is rejected, it
+        also runs the same request without the fault, which must be
+        admitted. It then breaks the checks, one at a time, to show that a
+        case fails. All 179 cases passed, and all 88 broken versions were
+        found, on 2026-12-23. It runs in one process, with no HTTP server
+        and no real Attestation Issuer.
       </t>
       <t>
         <strong>rwxmap and rwxlite.</strong> rwxmap
@@ -888,7 +932,11 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
             <strong>Menus.</strong> A menu can declare a call looser than
             its method default. The signer is responsible for that. The
             check of iss and of the configured key stops a menu for one
-            API from being used for another.
+            API from being used for another. If a Service accepts one
+            operation under two paths, for example with and without a
+            slash at the end, or with %2F read as a slash, only a path
+            that the menu names gets its class from the menu. The other
+            path gets the method default, which can be looser.
           </t>
         </li>
         <li>
@@ -976,10 +1024,12 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9651.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9421.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9530.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9864.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9110.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.10008.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.7515.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.6454.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.3986.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.6234.xml"/>
     </references>
     <references>
@@ -1254,15 +1304,16 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         This appendix is non-normative. Each vector is a case that a
         verifier gets wrong if it skips one check. All other parts of each
         chain and request are valid. V4, V6, V9, and V11 keep their
-        numbers from earlier revisions. The author derived them by hand,
-        and no code runs them yet.
+        numbers from earlier revisions. The program in
+        <xref target="implementation-status"/> runs each of these vectors.
+        It is one implementation and is not required for conformance.
       </t>
       <table>
         <thead>
           <tr><th>Vector</th><th>Input</th><th>Expected result</th><th>The mistake it finds</th></tr>
         </thead>
         <tbody>
-          <tr><td>V4</td><td>L(0): checks real-person, line-2y. L(1): checks real-person.</td><td>reject: L(1) removes a check (<xref target="attenuation"/>)</td><td>treats the missing check as inherited</td></tr>
+          <tr><td>V4</td><td>L(0): checks real-person, line-2y. L(1): checks real-person. Valid answers for both checks are available.</td><td>reject: L(1) removes a check (<xref target="attenuation"/>)</td><td>treats the missing check as inherited</td></tr>
           <tr><td>V6</td><td>L(0): scope booking:read. L(1): scope booking:read, booking:create. L(2): scope booking:read.</td><td>reject: L(1) adds booking:create</td><td>checks only the last pair of links</td></tr>
           <tr><td>V9</td><td>One link: actionClass r. Request: POST /check to https://api.example.com. The menu has a trusted signature and declares POST /check as r, with iss https://attacker.example.com.</td><td>reject: iss is not the origin, so POST is x (<xref target="declared-menu"/>)</td><td>does not compare iss with the origin</td></tr>
           <tr><td>V11</td><td>One link: actionClass x, xBudget 2. Four x calls; the fourth sends its own chain identifier.</td><td>admit, admit, reject, reject</td><td>takes the chain identifier from the request</td></tr>
@@ -1270,8 +1321,10 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           <tr><td>V13</td><td>One link that names key A. The request is signed with key B.</td><td>reject (<xref target="rfc9421-profile"/>)</td><td>accepts any valid signature</td></tr>
           <tr><td>V14</td><td>A chain that needs one check. The answer is a signed yes with the right nonce and the identifier of another chain.</td><td>reject (<xref target="answer-content"/>)</td><td>does not compare the chain identifier</td></tr>
           <tr><td>V15</td><td>One link with no actionClass. A GET, then a PUT. No menu.</td><td>admit, reject (<xref target="action-class-values"/>)</td><td>treats a missing class as no limit</td></tr>
-          <tr><td>V16</td><td>A valid signed GET. The same signature is sent with the method DELETE, and the chain allows x.</td><td>reject (<xref target="rfc9421-profile"/>)</td><td>does not check that the signature covers the method</td></tr>
+          <tr><td>V16</td><td>One link: actionClass x. A DELETE whose signature does not cover the method.</td><td>reject (<xref target="rfc9421-profile"/>)</td><td>does not check that the signature covers the method</td></tr>
           <tr><td>V17</td><td>Two chains whose root links both name key A. The first allows only r and the second allows x. A child link of the first chain is sent under the root of the second.</td><td>reject (<xref target="attenuation"/>)</td><td>does not check the digest of the parent link</td></tr>
+          <tr><td>V18</td><td>One link: actionClass x. Two copies of one signed x call arrive at the same time.</td><td>one admitted, one rejected (<xref target="rfc9421-profile"/>)</td><td>checks and records the nonce in two steps</td></tr>
+          <tr><td>V19</td><td>One link: actionClass x. A signed POST whose signature covers Content-Digest. The content is removed on the way.</td><td>reject (<xref target="rfc9421-profile"/>)</td><td>compares the digest only if there is content</td></tr>
         </tbody>
       </table>
     </section>
@@ -1330,6 +1383,13 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         </li>
         <li>
           <t>
+            In a menu, a tie gives the highest class of the tied keys, and
+            a repeated key or an unknown class makes the menu untrusted. A
+            request path that can be read in two ways is rejected.
+          </t>
+        </li>
+        <li>
+          <t>
             Links with the same root share one count of admitted calls.
           </t>
         </li>
@@ -1369,7 +1429,7 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         </li>
         <li>
           <t>
-            Rewrote V4 and V9, and added V12 to V17.
+            Rewrote V4 and V9, and added V12 to V19.
           </t>
         </li>
         <li>

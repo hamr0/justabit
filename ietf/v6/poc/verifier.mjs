@@ -1,9 +1,8 @@
 // PoC verifier for draft -05: sections 3 to 6 and the 11 steps of section 8.
-// "FINDING" marks a place where the text did not say enough; the most literal
+// "FINDING" marks a place where the text does not say enough; the most literal
 // reading is coded. The link format is this PoC's choice (the draft has none):
 // base64url(payload JSON) "." base64url(signature over that first part).
 import { createHash, createPublicKey, verify as cryptoVerify } from 'node:crypto';
-import { verifyJws } from '../../v4/poc/m1-jws.mjs';
 
 const RANK = new Map([['r', 0], ['w', 1], ['x', 2]]);
 const METHOD_CLASS = new Map([ // 5.1; methods are case-sensitive
@@ -14,6 +13,8 @@ const BUDGETS = ['rBudget', 'wBudget', 'xBudget'];
 const FLOOR_MEMBERS = new Set(['actionClass', 'checks', ...BUDGETS]);
 const LINK_MEMBERS = new Set(['scope', 'floor', 'exp', 'key', 'parent']);
 const PARAMS = { created: 'number', expires: 'number', keyid: 'string', alg: 'string', nonce: 'string', tag: 'string' };
+const ANSWER_MEMBERS = new Set(['check', 'result', 'nonce', 'chain', 'exp']);
+const UNRESERVED = /^[A-Za-z0-9._~-]$/; // RFC 3986 section 2.3
 const P256_ORDER = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
 const REJECTED = Object.freeze({ ok: false });
 const ADMITTED = Object.freeze({ ok: true });
@@ -63,6 +64,34 @@ function parseKey(jwk) {
   try { return createPublicKey({ key: jwk, format: 'jwk' }); } catch { return null; }
 }
 
+// True if no object in this valid JSON text has a key twice: the text then has
+// as many keys (strings followed by ":") as the parsed value has.
+function noKeyTwice(text, value) {
+  const written = [...text.matchAll(/"[^"\\]*(?:\\.[^"\\]*)*"(\s*:)?/g)].filter((m) => m[1]).length;
+  const count = (v) => (v === null || typeof v !== 'object' ? 0 : Object.values(v)
+    .reduce((sum, child) => sum + count(child), Array.isArray(v) ? 0 : Object.keys(v).length));
+  return written === count(value);
+}
+
+// JWS compact form (RFC 7515), for menus and answers. ietf/v4/poc/m1-jws.mjs is
+// not used: it accepts only "EdDSA", and the draft requires "Ed25519" (RFC 9864).
+function readJws(token, resolveKey) {
+  const parts = typeof token === 'string' ? token.split('.') : [];
+  if (parts.length !== 3) return undefined;
+  const [head, body, signature] = parts.map((piece) => strict(piece, 'base64url'));
+  if (!head || !body || !signature) return undefined;
+  const headText = head.toString('utf8');
+  const protectedHeader = parseJson(headText);
+  if (!isObject(protectedHeader) || !noKeyTwice(headText, protectedHeader)) return undefined;
+  if (Object.keys(protectedHeader).sort().join() !== 'alg,kid') return undefined;
+  if (protectedHeader.alg !== 'Ed25519') return undefined;
+  const key = resolveKey(protectedHeader.kid);
+  if (!key || !cryptoVerify(null, Buffer.from(`${parts[0]}.${parts[1]}`), key, signature)) return undefined;
+  const text = body.toString('utf8'); // parsed only after the signature is checked
+  const payload = parseJson(text);
+  return isObject(payload) ? { payload, unique: noKeyTwice(text, payload) } : undefined;
+}
+
 function readLink(bytes) {
   const parts = bytes.toString('latin1').split('.');
   need(parts.length === 2, 1, 'link form');
@@ -71,7 +100,7 @@ function readLink(bytes) {
   const text = payload.toString('utf8');
   const link = parseJson(text);
   need(isObject(link), 1, 'link json');
-  need(JSON.stringify(link) === text, 1, 'link json not canonical'); // also a key twice
+  need(noKeyTwice(text, link), 1, 'link key twice');
   need(Object.keys(link).every((k) => LINK_MEMBERS.has(k)), 1, 'link member');
   need(isStrings(link.scope) && isObject(link.floor) && Number.isSafeInteger(link.exp), 1, 'link types');
   const { floor } = link;
@@ -84,12 +113,23 @@ function readLink(bytes) {
   return { ...link, key, bytes, signed: Buffer.from(parts[0]), signature };
 }
 
+// The parts of a plain absolute URL, all from the string as received, or null.
+// Refused: space, control and non-ASCII characters, backslash, user information
+// and fragments, because a URL parser may read them another way.
+function splitUrl(url) {
+  if (typeof url !== 'string' || !/^[\x21-\x5b\x5d-\x7e]+$/.test(url)) return null;
+  const match = /^(https?:\/\/(?:\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9._-]+)(?::[0-9]+)?)(\/[^?#]*)?(?:\?[^#]*)?$/.exec(url);
+  if (!match || !URL.canParse(match[1])) return null;
+  const { origin, host } = new URL(match[1]);
+  return { origin, authority: host, path: match[2] ?? '/' };
+}
+
 // RFC 9421 signature base for the components this PoC knows. Null if one is unknown.
 export function signatureBase(request, components, paramsText) {
-  const url = new URL(request.url);
+  const url = splitUrl(request.url);
   const derived = new Map([
     ['@method', request.method], ['@target-uri', request.url],
-    ['@path', url.pathname], ['@authority', url.host],
+    ['@path', url?.path], ['@authority', url?.authority],
   ]);
   const lines = [];
   for (const name of components) {
@@ -101,24 +141,44 @@ export function signatureBase(request, components, paramsText) {
   return lines.join('\n');
 }
 
-// Section 3.2. Accepts exactly one signature label.
+// The members of a dictionary field, each in the one form given. Null otherwise.
+function dictionary(text, member) {
+  const pattern = new RegExp(`${member}(?:[ \\t]*,[ \\t]*(?=.)|$)`, 'y');
+  const found = [];
+  while (pattern.lastIndex < text.length) {
+    const match = pattern.exec(text);
+    if (!match) return null;
+    found.push(match);
+  }
+  return found;
+}
+
+const LABEL = '([a-z*][a-z0-9_.*-]*)';
+const INPUT_MEMBER = `${LABEL}=(\\(((?:"[^"\\\\]*"(?: "[^"\\\\]*")*)?)\\)((?:;[a-z]+=(?:[0-9]{1,15}|"[^"\\\\]*"))*))`;
+const SIGNATURE_MEMBER = `${LABEL}=:([A-Za-z0-9+/=]*):`;
+
+// Section 3.2. The signature with the tag "agent-delegation" is the one used.
 function checkRequestSignature(request, key, now) {
-  need(URL.canParse(request.url), 3, 'url');
-  const input = /^([a-z*][a-z0-9_.*-]*)=(\(((?:"[^"\\]*"(?: "[^"\\]*")*)?)\)((?:;[a-z]+=(?:[0-9]{1,15}|"[^"\\]*"))*))$/
-    .exec(header(request, 'signature-input') ?? '');
-  const sig = /^([a-z*][a-z0-9_.*-]*)=:([A-Za-z0-9+/=]*):$/.exec(header(request, 'signature') ?? '');
-  need(input && sig && input[1] === sig[1], 3, 'signature fields');
-  const [, , paramsText, list, tail] = input;
+  need(splitUrl(request.url), 3, 'url');
+  const inputs = dictionary(header(request, 'signature-input') ?? '', INPUT_MEMBER);
+  const sigs = dictionary(header(request, 'signature') ?? '', SIGNATURE_MEMBER);
+  need(inputs && sigs, 3, 'signature fields');
+  const labels = (members) => members.map((m) => m[1]).sort().join();
+  need(labels(inputs) === labels(sigs), 3, 'signature labels');
+  const read = inputs.map(([, label, paramsText, list, tail]) => {
+    const pairs = [...tail.matchAll(/;([a-z]+)=("[^"]*"|[0-9]+)/g)]
+      .map(([, name, value]) => [name, value.startsWith('"') ? value.slice(1, -1) : Number(value)]);
+    return { label, paramsText, list, pairs, params: new Map(pairs) };
+  });
+  const tagged = read.filter((s) => s.params.get('tag') === 'agent-delegation');
+  need(tagged.length === 1, 3, 'not exactly one signature with the tag');
+  const [{ label, paramsText, list, pairs, params }] = tagged;
   const components = [...list.matchAll(/"([^"]*)"/g)].map((m) => m[1]);
   need(new Set(components).size === components.length, 3, 'component twice');
-  const pairs = [...tail.matchAll(/;([a-z]+)=("[^"]*"|[0-9]+)/g)]
-    .map(([, name, value]) => [name, value.startsWith('"') ? value.slice(1, -1) : Number(value)]);
-  const params = new Map(pairs);
   need(pairs.length === 6 && Object.entries(PARAMS).every(([n, type]) => typeof params.get(n) === type),
     3, 'signature parameters');
-  need(params.get('tag') === 'agent-delegation', 3, 'tag');
   need(now < params.get('expires'), 3, 'signature expired');
-  need(params.get('alg') === algorithm(key), 3, 'alg'); // FINDING: keyid has no stated use
+  need(params.get('alg') === algorithm(key), 3, 'alg');
   const required = [
     'agent-delegation',
     '@method',
@@ -128,42 +188,40 @@ function checkRequestSignature(request, key, now) {
   ];
   for (const name of required) need(components.includes(name), 3, `not covered: ${name}`);
   const base = signatureBase(request, components, paramsText);
-  const signature = strict(sig[2], 'base64');
+  const signature = strict(new Map(sigs.map((m) => [m[1], m[2]])).get(label) ?? '', 'base64');
   need(base !== null && signature && signatureOk(key, Buffer.from(base), signature), 3, 'request signature');
-  // FINDING: also checked when content was removed after signing.
-  if (components.includes('content-digest')) {
+  if (components.includes('content-digest')) { // also when no content was received
     const digest = `sha-256=:${sha256(request.body ?? '', 'base64')}:`;
     need(header(request, 'content-digest') === digest, 3, 'content digest');
   }
   return { nonce: params.get('nonce') };
 }
 
-// Section 5. FINDING: the text does not say how paths are normalised.
-function classOfCall(request, config) {
-  const byMethod = METHOD_CLASS.get(request.method) ?? 'x';
-  const url = new URL(request.url);
-  const menu = verifyJws(config.menu, () => config.menuSigner);
-  if (!menu.ok || menu.payload.iss !== url.origin) return byMethod;
-  const segments = url.pathname.split('/');
+// Section 5.
+function classOfCall(method, url, config) {
+  const byMethod = METHOD_CLASS.get(method) ?? 'x';
+  const jws = readJws(config.menu, () => config.menuSigner);
+  const trusted = jws !== undefined && jws.unique && jws.payload.iss === url.origin &&
+    isObject(jws.payload.menu) && Object.values(jws.payload.menu).every((cls) => RANK.has(cls));
+  if (!trusted) return byMethod;
+  const segments = url.path.split('/');
   const isParam = (part) => /^\{[^{}]+\}$/.test(part);
   let best = -1;
   let found;
-  let tie = false;
-  for (const [name, value] of Object.entries(menu.payload.menu ?? {})) {
-    const [method, template = ''] = name.split(' ');
-    if (method !== request.method) continue;
+  for (const [name, value] of Object.entries(jws.payload.menu)) {
+    const [keyMethod, template = ''] = name.split(' ');
+    if (keyMethod !== method) continue;
     const parts = template.split('/');
     if (parts.length !== segments.length) continue;
     if (!parts.every((part, i) => (isParam(part) ? segments[i] !== '' : part === segments[i]))) continue;
     const literals = parts.filter((part) => !isParam(part)).length;
     if (literals > best) {
-      [best, found, tie] = [literals, value, false];
-    } else if (literals === best) {
-      tie = true;
+      [best, found] = [literals, value];
+    } else if (literals === best && RANK.get(value) > RANK.get(found)) {
+      found = value; // a tie: the highest class
     }
   }
-  // FINDING: the text does not say what a value other than r, w, x means.
-  return best < 0 || tie || !RANK.has(found) ? byMethod : found;
+  return found ?? byMethod;
 }
 
 // One Node process: each operation is synchronous, so it is one step.
@@ -201,14 +259,13 @@ async function steps(request, config, state) {
   const root = links[0];
   const last = links.at(-1);
 
-  // Step 2: signatures of the links.
+  // Step 2: signatures of the links, and the parent digests.
   const rootKey = config.roots.find((k) => signatureOk(k, root.signed, root.signature));
   need(rootKey, 2, 'root signature');
   need(algorithm(rootKey) !== 'ecdsa-p256-sha256' || isLowS(root.signature), 2, 'high s');
   need(root.parent === undefined, 2, 'root has parent');
   for (let i = 1; i < links.length; i += 1) {
     need(signatureOk(links[i - 1].key, links[i].signed, links[i].signature), 2, 'link signature');
-    // FINDING: section 8 has no step for this comparison. It is placed here.
     need(links[i].parent === sha256(links[i - 1].bytes), 2, 'parent digest');
   }
 
@@ -240,7 +297,7 @@ async function steps(request, config, state) {
   const checks = new Set([...(base.checks ?? []), ...(last.floor.checks ?? [])]);
   need([...checks].every((name) => config.checks.has(name)), 6, 'unknown check');
 
-  // Step 7: the chain identifier. FINDING: its text form is not defined.
+  // Step 7: the chain identifier.
   const chain = sha256(root.signature);
   need(!config.revoked.has(chain), 7, 'revoked');
 
@@ -248,20 +305,27 @@ async function steps(request, config, state) {
   for (const name of checks) {
     const { token, nonce: expected } = (await config.answer(chain, name)) ?? {};
     const issuers = config.checks.get(name);
-    const answer = verifyJws(token, (kid) => issuers.get(kid)); // also rejects a key twice
-    need(answer.ok, 8, 'answer signature');
+    const answer = readJws(token, (kid) => issuers.get(kid));
+    need(answer, 8, 'answer signature');
+    need(answer.unique, 8, 'answer key twice');
     const a = answer.payload;
-    need(a.check === name, 8, 'answer check name'); // FINDING: step 8 omits this
+    need(Object.keys(a).every((m) => ANSWER_MEMBERS.has(m)), 8, 'answer member');
+    need(a.check === name, 8, 'answer check name');
     need(typeof expected === 'string' && a.nonce === expected, 8, 'answer nonce');
     need(a.chain === chain, 8, 'answer chain');
     need(Number.isSafeInteger(a.exp) && now < a.exp, 8, 'answer expired');
     need(a.result === 'yes', 8, `answer result ${a.result}`);
   }
 
-  // Step 9: the class of the call, and replay.
-  const cls = classOfCall(request, config);
+  // Step 9: the path, the class of the call, and replay.
+  const url = splitUrl(request.url);
+  const dots = url.path.split('/').some((segment) => segment === '.' || segment === '..');
+  need(!dots, 9, 'dot segment');
+  const encoded = [...url.path.matchAll(/%([0-9A-Fa-f]{2})/g)].map(([, hex]) => String.fromCharCode(parseInt(hex, 16)));
+  need(!encoded.some((c) => UNRESERVED.test(c)), 9, 'percent-encoded unreserved character');
+  const cls = classOfCall(request.method, url, config);
   need(RANK.get(cls) <= allowed, 9, 'class');
-  need(state.see(nonce), 9, 'nonce seen'); // every class: MUST for x, SHOULD for r and w
+  need(await state.see(nonce), 9, 'nonce seen'); // every class: MUST for x, SHOULD for r and w
 
   // Step 10: scope.
   need(last.scope.some((capability) => config.covers(capability, request)), 10, 'scope');

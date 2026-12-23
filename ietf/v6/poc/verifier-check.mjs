@@ -11,14 +11,16 @@
 // - No HTTP server: a request is a plain object, header names already lower case.
 // - Where the verifier sits (section 7), Accept-Signature, how an answer is
 //   fetched, and the growth or expiry of the nonce and count stores.
-// - The answer and menu signature code is ietf/v4/poc/m1-jws.mjs, not tested here.
+// - The maximum time between created and expires (a SHOULD): not implemented.
+// - Making the verifier's answer nonce: config supplies it with each answer.
+// - Another signature written with forms the strict parser does not have: the
+//   whole request is rejected.
 import { generateKeyPairSync, sign, verify as cryptoVerify, createPublicKey, createPrivateKey } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { makeHarness } from '../../v4/poc/check-harness.mjs';
-import { signJws } from '../../v4/poc/m1-jws.mjs';
 import * as real from './verifier.mjs';
 
 const { sha256, signatureBase } = real;
@@ -72,10 +74,10 @@ const field = (links) => links.map((l) => `:${l.toString('base64')}:`).join(', '
 
 let counter = 0;
 function request(links, o = {}) {
-  const { method = 'GET', path = '/items', body, key = A, alg = 'ed25519', expires = NOW + 60,
-    tag = 'agent-delegation', omit = [], add = [], drop, label = 'sig1' } = o;
+  const { method = 'GET', path = '/items', url = ORIGIN + path, body, key = A, alg = 'ed25519', expires = NOW + 60,
+    tag = 'agent-delegation', omit = [], add = [], drop, label = 'sig1', spell = same } = o;
   const nonce = o.nonce ?? `nonce-${++counter}`;
-  const req = { method, url: ORIGIN + path, headers: { 'agent-delegation': field(links) } };
+  const req = { method, url, headers: { 'agent-delegation': spell(field(links)) } };
   if (body !== undefined) {
     req.body = Buffer.from(body);
     req.headers['content-digest'] = `sha-256=:${sha256(req.body, 'base64')}:`;
@@ -95,15 +97,23 @@ function request(links, o = {}) {
 }
 const post = (links, o = {}) => request(links, { method: 'POST', ...o });
 
-const menu = (entries, { signer = menuKey, iss = ORIGIN } = {}) =>
-  signJws(signer.privateKey, 'menu', { iss, menu: entries });
+// A JWS in compact form. `header` and `payload` are the JSON texts to sign.
+function jws(signer, header, payload) {
+  const input = `${b64u(header)}.${b64u(payload)}`;
+  return `${input}.${b64u(signBytes(signer, input))}`;
+}
+const jwsHeader = (kid) => `{"alg":"Ed25519","kid":"${kid}"}`;
+// The last base64url character of 64 bytes has four unused bits: same bytes, other text.
+const otherSpelling = (text) => text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) + 1);
+const same = (text) => text;
 
-function answers({ signer = issuer, over = {}, edit } = {}) {
+const menu = (entries, { signer = menuKey, iss = ORIGIN, edit = same } = {}) =>
+  jws(signer, jwsHeader('menu'), edit(JSON.stringify({ iss, menu: entries })));
+
+function answers({ signer = issuer, over = {}, edit = same, header = jwsHeader('issuer-1'), token = same } = {}) {
   return async (id, name) => {
     const payload = { check: name, result: 'yes', nonce: 'n-1', chain: id, exp: NOW + 100, ...over };
-    const text = edit ? edit(JSON.stringify(payload)) : JSON.stringify(payload);
-    const input = `${b64u(JSON.stringify({ alg: 'EdDSA', kid: 'issuer-1' }))}.${b64u(text)}`;
-    return { token: `${input}.${b64u(signBytes(signer, input))}`, nonce: 'n-1' };
+    return { token: token(jws(signer, header, edit(JSON.stringify(payload)))), nonce: 'n-1' };
   };
 }
 
@@ -162,17 +172,22 @@ pair('V15', ['ok', '9:class'], (bad) => {
   const links = one({ floor: bad ? {} : { actionClass: 'w' } });
   return { requests: [request(links), request(links, { method: 'PUT' })] };
 });
-pair('V16', '3:request signature', (bad) => {
-  const req = request(one());
-  if (bad) req.method = 'DELETE';
-  return single(req);
-});
-pair('V16b', '3:not covered: @method', (bad) =>
+pair('V16', '3:not covered: @method', (bad) =>
   single(request(one(), { method: 'DELETE', omit: bad ? ['@method'] : [] })));
 pair('V17', '2:parent digest', (bad) => {
   const [first, child] = chain([{ floor: { actionClass: 'r' } }, { to: B, floor: { actionClass: 'r' } }]);
   const [second] = one();
   return single(request([bad ? second : first, child], { key: B }));
+});
+pair('V18', ['9:nonce seen', 'ok'], (bad) => {
+  const links = one();
+  const first = post(links);
+  return { requests: [first, bad ? first : post(links)], concurrent: true };
+});
+pair('V19', '3:content digest', (bad) => {
+  const req = post(one(), { body: 'pay 1' });
+  if (bad) delete req.body;
+  return single(req);
 });
 
 // The request and the chain.
@@ -192,16 +207,11 @@ pair('content changed', '3:content digest', (bad) => {
   if (bad) req.body = Buffer.from('pay 9');
   return single(req);
 });
-pair('content removed', '3:content digest', (bad) => {
-  const req = post(one(), { body: 'pay 1' });
-  if (bad) delete req.body;
-  return single(req);
-});
 for (const name of ['agent-delegation', '@target-uri', 'content-digest']) {
   pair(`${name} not covered`, `3:not covered: ${name}`, (bad) =>
     single(post(one(), { body: 'pay 1', omit: bad ? [name] : [] })));
 }
-pair('wrong tag', '3:tag', (bad) => single(request(one(), { tag: bad ? 'other' : 'agent-delegation' })));
+pair('wrong tag', '3:not exactly one signature with the tag', (bad) => single(request(one(), { tag: bad ? 'other' : 'agent-delegation' })));
 pair('link expired', '4:link expired', (bad) => single(request(one({ exp: bad ? NOW - 1 : NOW + 3600 }))));
 const two = (first, second) => single(request(chain([first, { to: B, ...second }]), { key: B }));
 pair('child expires later', '5:expiry later', (bad) => two({ exp: NOW + 100 }, { exp: bad ? NOW + 200 : NOW + 100 }));
@@ -238,8 +248,15 @@ answerCase('answer: no expiry', '8:answer expired', { over: { exp: undefined } }
 answerCase('answer: no', '8:answer result no', { over: { result: 'no' } });
 answerCase('answer: refused', '8:answer result refused', { over: { result: 'refused' } });
 answerCase('answer: other check name', '8:answer check name', { over: { check: 'line-2y' } });
-answerCase('answer: same key twice', '8:answer signature',
+answerCase('answer: same key twice', '8:answer key twice',
   { edit: (t) => t.replace('"result":"yes"', '"result":"no","result":"yes"') });
+answerCase('answer: extra member', '8:answer member', { over: { name: 'Alice' } });
+answerCase('answer: alg EdDSA', '8:answer signature', { header: '{"alg":"EdDSA","kid":"issuer-1"}' });
+answerCase('answer: extra header member', '8:answer signature',
+  { header: '{"alg":"Ed25519","kid":"issuer-1","typ":"JWT"}' });
+answerCase('answer: key twice in the header', '8:answer signature',
+  { header: '{"alg":"EdDSA","alg":"Ed25519","kid":"issuer-1"}' });
+answerCase('answer: encoding not canonical', '8:answer signature', { token: otherSpelling });
 
 // Class, replay, scope, count.
 pair('class above limit', '9:class', (bad) => single(post(one({ floor: { actionClass: bad ? 'r' : 'x' } }))));
@@ -258,30 +275,63 @@ pair('siblings share the count', ['ok', '11:count'], (bad) => {
   const child = (to) => post([top, link(A, top, { to, floor })], { key: to });
   return { requests: [child(B), child(C)] };
 });
+// Ed25519 gives the same signature for the same content: one chain, one count.
+pair('same root again shares the count', ['ok', '11:count'], (bad) => {
+  const floor = { actionClass: 'x', xBudget: 1 };
+  const again = one({ floor, to: bad ? A : B });
+  return { requests: [post(one({ floor })), post(again, { key: bad ? A : B })] };
+});
+// The first call is from a sibling with no count, so it is not counted.
+pair('a call with no limit is not counted', ['ok', '11:count'], (bad) => {
+  const [top] = one();
+  const limited = [top, link(A, top, { to: C, floor: { actionClass: 'x', xBudget: 1 } })];
+  const open = [top, link(A, top, { to: B })];
+  return { requests: [bad ? post(limited, { key: C }) : post(open, { key: B }), post(limited, { key: C })] };
+});
 
 // The menu and the method.
-const menuCase = (id, path, badMenu, goodMenu) => pair(id, '9:class', (bad) =>
-  single(post(one({ floor: { actionClass: 'r' } }), { path: bad ? path[0] : path[1] }),
+const menuCase = (id, path, badMenu, goodMenu, method = 'POST') => pair(id, '9:class', (bad) =>
+  single(request(one({ floor: { actionClass: 'r' } }), { method, path: bad ? path[0] : path[1] }),
     { menu: bad ? badMenu : goodMenu }));
 const checkMenu = menu({ 'POST /check': 'r' });
+const tied = (first, second) => menu({ 'GET /a/{y}/c': first, 'GET /a/b/{z}': second });
 menuCase('menu: untrusted signer', ['/check', '/check'],
   menu({ 'POST /check': 'r' }, { signer: stranger }), checkMenu);
-menuCase('menu: tie', ['/a/b/c', '/a/b/c'],
-  menu({ 'POST /a/{y}/c': 'r', 'POST /a/b/{z}': 'r' }), menu({ 'POST /a/{y}/c': 'r' }));
+menuCase('menu: tie of two x keys', ['/a/b/c', '/a/b/c'], tied('x', 'x'), tied('r', 'r'), 'GET');
+menuCase('menu: tie takes the highest', ['/a/b/c', '/a/b/c'], tied('x', 'r'), tied('r', 'r'), 'GET');
 menuCase('menu: most literal wins', ['/a/b', '/a/b'],
   menu({ 'POST /a/b': 'x', 'POST /a/{id}': 'r' }), menu({ 'POST /a/b': 'r', 'POST /a/{id}': 'x' }));
 menuCase('menu: method must match', ['/check', '/check'], menu({ 'GET /check': 'r' }), checkMenu);
 menuCase('menu: segment count', ['/a/b', '/a/b'], menu({ 'POST /a': 'r' }), menu({ 'POST /a/b': 'r' }));
 menuCase('menu: empty segment', ['/a/', '/a/1'], menu({ 'POST /a/{id}': 'r' }), menu({ 'POST /a/{id}': 'r' }));
-add('menu: value that is not r, w, x', 'ok', () =>
-  single(request(one({ floor: { actionClass: 'r' } })), { menu: menu({ 'GET /items': 'z' }) }));
+menuCase('menu: key twice', ['/check', '/check'],
+  menu({ 'POST /check': 'r' }, { edit: (t) => t.replace('"POST /check"', '"POST /check":"x","POST /check"') }),
+  checkMenu);
+menuCase('menu: unknown class', ['/check', '/check'],
+  menu({ 'GET /other': 'z', 'POST /check': 'r' }), menu({ 'GET /other': 'r', 'POST /check': 'r' }));
 add('method: QUERY is r', 'ok', () => single(request(one({ floor: {} }), { method: 'QUERY' })));
 pair('method: unknown is x', '9:class', (bad) =>
   single(request(one({ floor: { actionClass: bad ? 'w' : 'x' } }), { method: 'FROB' })));
 
+// The path and the URL, as received.
+const pathCase = (id, expected, path, good) => pair(id, expected, (bad) =>
+  single(request(one(), { path: bad ? path : good })));
+pathCase('path: encoded dot segment', '9:percent-encoded unreserved character', '/a/%2e%2e/b', '/a/b');
+pathCase('path: plain dot segment', '9:dot segment', '/a/../b', '/a/b');
+pathCase('path: encoded letter', '9:percent-encoded unreserved character', '/%64elete', '/delete');
+add('path: encoded reserved character', 'ok', () => single(request(one(), { path: '/a%2Fb' })));
+const urlCase = (id, url) => pair(id, '3:url', (bad) =>
+  single(request(one(), { url: bad ? url : `${ORIGIN}/a/b` })));
+urlCase('url: backslash', `${ORIGIN}/a\\..\\b`);
+urlCase('url: tab', `${ORIGIN}/a\tb`);
+urlCase('url: user information', 'https://someone@api.example.com/a/b');
+
 // Link and signature form: the choices of this PoC.
 const form = (id, expected, spec) => pair(id, expected, (bad) => single(request(one(bad ? spec : {}))));
-form('link: key twice', '1:link json not canonical', { edit: (t) => t.replace('"exp":', '"exp":1,"exp":') });
+form('link: key twice in the floor', '1:link key twice',
+  { edit: (t) => t.replace('"actionClass":', '"actionClass":"r","actionClass":') });
+add('link: spaces, and quotes and colons in strings', 'ok', () => single(request(one(
+  { scope: ['all', 'a":', '{"b":1}'], edit: (t) => JSON.stringify(JSON.parse(t), null, 1) }))));
 form('link: unknown member', '1:link member', { extra: { name: 'Alice' } });
 form('link: exp not an integer', '1:link types', { exp: String(NOW + 3600) });
 form('link: count not an integer', '1:floor types', { floor: { actionClass: 'x', xBudget: 1.5 } });
@@ -290,25 +340,37 @@ const changedLink = (id, expected, change) => pair(id, expected, (bad) => {
   const [l] = one();
   return single(request([bad ? change(l.toString()) : l]));
 });
-// The last base64url character of 64 bytes has four unused bits: same bytes, other text.
-changedLink('link: encoding not canonical', '1:link encoding', (text) =>
-  Buffer.from(text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) + 1)));
+changedLink('link: encoding not canonical', '1:link encoding', (text) => Buffer.from(otherSpelling(text)));
 changedLink('link: three parts', '1:link form', (text) => Buffer.from(`${text}.AAAA`));
 const changedHeader = (id, expected, change) => pair(id, expected, (bad) => {
   const req = request(one());
   if (bad) change(req.headers);
   return single(req);
 });
-changedHeader('field: not a byte sequence', '1:field form', (h) => {
-  // No new signature is needed: the chain is read before the request signature.
-  h['agent-delegation'] = `x${h['agent-delegation'].slice(1)}`;
+// Spelled wrongly before signing, so that only the parser can object.
+pair('field: not a byte sequence', '1:field form', (bad) =>
+  single(request(one(), { spell: bad ? (text) => `x${text.slice(1)}` : same })));
+changedHeader('signature labels differ', '3:signature labels', (h) => {
+  h.signature = h.signature.replace('sig1=', 'sig2=');
 });
-changedHeader('two signature labels', '3:signature fields', (h) => {
-  h['signature-input'] += ', sig2=()';
+changedHeader('signature with no input', '3:signature labels', (h) => {
   h.signature += ', sig2=:AAAA:';
 });
-changedHeader('signature labels differ', '3:signature fields', (h) => {
-  h.signature = h.signature.replace('sig1=', 'sig2=');
+changedHeader('signature field with more text', '3:signature fields', (h) => {
+  h.signature += ', !';
+});
+// Another signature, for example from a gateway, comes first.
+const withGateway = () => {
+  const req = request(one());
+  req.headers['signature-input'] = `gw=("@method");created=1;keyid="gw, 1", ${req.headers['signature-input']}`;
+  req.headers.signature = `gw=:AAAA:, ${req.headers.signature}`;
+  return single(req);
+};
+add('two signatures, one with our tag', 'ok', withGateway);
+add('two signatures, one with our tag control', 'ok', () => single(request(one())));
+changedHeader('two signatures with our tag', '3:not exactly one signature with the tag', (h) => {
+  h['signature-input'] += `, ${h['signature-input'].replace('sig1=', 'sig2=')}`;
+  h.signature += `, ${h.signature.replace('sig1=', 'sig2=')}`;
 });
 pair('alg does not match key', '3:alg', (bad) =>
   single(request(one(), { alg: bad ? 'ecdsa-p256-sha256' : 'ed25519' })));
@@ -319,7 +381,7 @@ pair('unknown component', '3:request signature', (bad) => single(request(one(), 
 
 // Wire garbage: every one is a rejection, none is an exception.
 pair('garbage input', ['1:no chain', '1:field form', '1:link form', '1:link json', '1:link key',
-  '3:url', '3:signature fields'], (bad) => {
+  '3:url', '3:signature labels'], (bad) => {
   const chainOf = (text) => [Buffer.from(text)];
   const changes = [
     (r) => { delete r.headers['agent-delegation']; },
@@ -398,7 +460,7 @@ const mutants = [
     ["...(last.floor.checks ?? [])]", "...links.flatMap((l) => l.floor.checks ?? [])]"]],
   ['V6 only the last pair', ['V6'],
     ['for (let child = 1; child', 'for (let child = Math.max(1, links.length - 1); child']],
-  ['V9 iss not compared', ['V9'], [' || menu.payload.iss !== url.origin', '']],
+  ['V9 iss not compared', ['V9'], [' && jws.payload.iss === url.origin', '']],
   ['V11 chain id from request', ['V11'],
     ['const chain = sha256(root.signature);', "const chain = header(request, 'chain-id') ?? sha256(root.signature);"]],
   ['V12 count in two steps', ['V12'], [`      if (used >= limit) return false;
@@ -412,14 +474,26 @@ const mutants = [
     "signatureOk(createPublicKey({ key: JSON.parse(Buffer.from(params.get('keyid'), 'base64url')), format: 'jwk' }), Buffer.from(base), signature)"]],
   ['V14 answer chain not compared', ['V14'], off('need(a.chain === chain')],
   ['V15 no class means no limit', ['V15'], ["floor.actionClass ?? 'r'", "floor.actionClass ?? 'x'"]],
-  ['V16/V16b method need not be covered', ['V16b'], ["    '@method',\n", '']],
+  ['V16 method need not be covered', ['V16'], ["    '@method',\n", '']],
   ['V17 parent digest not checked', ['V17'], off('need(links[i].parent ===')],
+  ['V18 nonce in two steps', ['V18'], [`      if (nonces.has(nonce)) return false;
+      nonces.add(nonce);
+      return true;`, `      const seen = nonces.has(nonce);
+      return Promise.resolve().then(() => {
+        nonces.add(nonce);
+        return !seen;
+      });`]],
+  ['V19 digest only if content', ['V19'],
+    ["if (components.includes('content-digest'))", 'if (request.body?.length)']],
 
   ['1 no maximum length', ['chain too long'], off('need(members.length')],
   ['1 field form', ['field: not a byte sequence'], ['/^:[A-Za-z0-9+/=]*:$/.test(member) && ', '']],
-  ['1 any encoding', ['link: encoding not canonical'], ['bytes.toString(encoding) === text ? bytes : null', 'bytes']],
+  ['1 any link encoding', ['link: encoding not canonical'],
+    ["parts.map((part) => strict(part, 'base64url'))", "parts.map((part) => Buffer.from(part, 'base64url'))"]],
   ['1 link form', ['link: three parts'], off('need(parts.length')],
-  ['1 canonical JSON', ['link: key twice'], off('need(JSON.stringify(link)')],
+  ['1 link key twice', ['link: key twice in the floor'], off('need(noKeyTwice(text, link)')],
+  ['any quote before a colon counts', ['link: spaces, and quotes and colons in strings'],
+    ['/"[^"\\\\]*(?:\\\\.[^"\\\\]*)*"(\\s*:)?/g', '/"(\\s*:)/g']],
   ['1 unknown link member', ['link: unknown member'], off('need(Object.keys(link)')],
   ['1 link types', ['link: exp not an integer'], off('need(isStrings(link.scope)')],
   ['1 floor types', ['link: count not an integer'], off('need(\n    (floor.actionClass')],
@@ -428,26 +502,27 @@ const mutants = [
   ['2 high s accepted', ['ECDSA root, high s'], off("need(algorithm(rootKey)")],
   ['2 root with parent', ['root has a parent'], off('need(root.parent')],
   ['2 link signature', ['link signed by wrong key'], off('need(signatureOk(links[i - 1].key')],
-  ['3 label not compared', ['signature labels differ'], [' && input[1] === sig[1]', '']],
-  ['3 extra labels ignored', ['two signature labels'],
-    ['"[^"\\\\]*"))*))$/', '"[^"\\\\]*"))*))/'], ['=]*):$/.exec', '=]*):/.exec']],
+  ['3 lenient field parser', ['signature field with more text'], ['if (!match) return null;', 'if (!match) break;']],
+  ['3 labels not compared', ['signature with no input'], off('need(labels(inputs)')],
+  ['3 tag not looked at', ['wrong tag', 'two signatures, one with our tag'],
+    ["s.params.get('tag') === 'agent-delegation'", 's !== undefined']],
+  ['3 first of several tagged', ['two signatures with our tag'], ['tagged.length === 1', 'tagged.length >= 1']],
   ['3 component twice', ['component twice'], off('need(new Set(components)')],
   ['3 parameters not required', ['no nonce parameter'], off('need(pairs.length')],
-  ['3 tag', ['wrong tag'], off("need(params.get('tag')")],
   ['3 expiry', ['request signature expired'], off('need(now < params')],
   ['3 alg', ['alg does not match key'], off("need(params.get('alg')")],
   ['3 required components not checked', ['agent-delegation not covered', '@target-uri not covered',
-    'content-digest not covered', 'V16b'], off('need(components.includes(name)')],
+    'content-digest not covered', 'V16'], off('need(components.includes(name)')],
   ['3 delegation need not be covered', ['agent-delegation not covered'], ["    'agent-delegation',\n", '']],
   ['3 target need not be covered', ['@target-uri not covered'], ["    '@target-uri',\n", '']],
   ['3 digest need not be covered', ['content-digest not covered'],
     ["...(request.body?.length ? ['content-digest'] : []),", '']],
   ['3 unknown component skipped', ['unknown component'],
     ['if (value === undefined) return null;', 'if (value === undefined) continue;']],
-  ['3 request signature not verified', ['V13', 'V16'], off('need(base !== null')],
+  ['3 request signature not verified', ['V13'], off('need(base !== null')],
   ['3 digest not compared', ['content changed'], off("need(header(request, 'content-digest')")],
-  ['3 digest only if content', ['content removed'],
-    ["if (components.includes('content-digest'))", 'if (request.body?.length)']],
+  ['3 URL: any character', ['url: backslash', 'url: tab'], ['[\\x21-\\x5b\\x5d-\\x7e]+', '[^]+']],
+  ['3 URL: user information', ['url: user information'], ['|[A-Za-z0-9._-]+)', '|[A-Za-z0-9._@-]+)']],
   ['4 link expiry', ['link expired'], off('need(links.every((link) => now')],
   ['5 scope', ['V6'], off('need(c.scope')],
   ['5 class', ['child class higher'], off('need(rank(c.floor)')],
@@ -456,46 +531,65 @@ const mutants = [
   ['5 count higher', ['child count higher'], off('need(p.floor[b] === undefined || !(')],
   ['5 checks', ['V4'], off("need((p.floor.checks ?? []).every(")],
   ['6 unknown floor member', ['unknown floor member'], off('need(links.every((link) => Object')],
-  ['6 unknown check', ['unknown check'], off('need([...checks]')],
+  ['6 unknown check', ['unknown check'], off('need([...checks]'),
+    ['issuers.get(kid)', 'issuers?.get(kid)']], // so the next step can still run
   ['6 base class ignored', ['base floor tighter: class'], ["RANK.get(base.actionClass ?? 'x')", "RANK.get('x')"]],
   ['6 base count ignored', ['base floor tighter: count'], ['base[`${cls}Budget`] ?? Infinity', 'Infinity']],
   ['6 base checks ignored', ['base floor tighter: check'], ['...(base.checks ?? []), ', '']],
   ['7 revoked mark', ['chain revoked'], off('need(!config.revoked')],
   ['7 chain id from last link', ['siblings share the count'],
     ['const chain = sha256(root.signature);', 'const chain = sha256(last.signature);']],
-  ['8 issuer not verified', ['answer: untrusted issuer', 'answer: same key twice'],
-    ["need(answer.ok, 8, 'answer signature');",
-      "answer.payload ??= JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));"]],
-  ['8 key twice accepted', ['answer: same key twice'], ['verifyJws(token, (kid) => issuers.get(kid))',
-    "((t) => { const [h, p, s] = t.split('.'); const k = issuers.get(JSON.parse(Buffer.from(h, 'base64url')).kid); " +
-    "return { ok: cryptoVerify(null, Buffer.from(`${h}.${p}`), k, Buffer.from(s, 'base64url')), " +
-    "payload: JSON.parse(Buffer.from(p, 'base64url')) }; })(token)"]],
+  ['JWS signature not verified', ['answer: untrusted issuer', 'menu: untrusted signer'],
+    [' || !cryptoVerify(null, Buffer.from(`${parts[0]}.${parts[1]}`), key, signature)', '']],
+  ['JWS alg EdDSA accepted', ['answer: alg EdDSA'],
+    ["protectedHeader.alg !== 'Ed25519'", "!['Ed25519', 'EdDSA'].includes(protectedHeader.alg)"]],
+  ['JWS extra header member', ['answer: extra header member'],
+    ["if (Object.keys(protectedHeader).sort().join() !== 'alg,kid') return undefined;", '']],
+  ['JWS header key twice', ['answer: key twice in the header'],
+    [' || !noKeyTwice(headText, protectedHeader)', '']],
+  ['JWS any encoding', ['answer: encoding not canonical'],
+    ["parts.map((piece) => strict(piece, 'base64url'))", "parts.map((piece) => Buffer.from(piece, 'base64url'))"]],
+  ['8 key twice accepted', ['answer: same key twice'], off('need(answer.unique')],
+  ['8 unknown member accepted', ['answer: extra member'], off('need(Object.keys(a)')],
   ['8 check name', ['answer: other check name'], off('need(a.check')],
   ['8 nonce', ['answer: wrong nonce'], off("need(typeof expected")],
   ['8 expiry', ['answer: expired', 'answer: no expiry'], off('need(Number.isSafeInteger(a.exp)')],
   ['8 result', ['answer: no', 'answer: refused'], off("need(a.result")],
   ['8 refused counts as yes', ['answer: refused'], ["a.result === 'yes'", "a.result !== 'no'"]],
   ['9 class limit', ['class above limit'], off('need(RANK.get(cls)')],
-  ['9 no replay rule', ['nonce repeated on x', 'nonce repeated on r'], off('need(state.see')],
-  ['9 replay rule for x only', ['nonce repeated on r'], ['need(state.see(nonce)', "need(cls !== 'x' || state.see(nonce)"]],
+  ['9 no replay rule', ['nonce repeated on x', 'nonce repeated on r'], off('need(await state.see')],
+  ['9 replay rule for x only', ['nonce repeated on r'], ['need(await state.see(nonce)', "need(cls !== 'x' || await state.see(nonce)"]],
   ['9 QUERY not r', ['method: QUERY is r'], [", ['QUERY', 'r']", '']],
-  ['9 unknown method is w', ['method: unknown is x'], ["request.method) ?? 'x'", "request.method) ?? 'w'"]],
-  ['9 menu signer not checked', ['menu: untrusted signer'], ['const menu = verifyJws(config.menu, () => config.menuSigner);',
-    "const menu = { ok: !!config.menu, payload: config.menu && JSON.parse(Buffer.from(config.menu.split('.')[1], 'base64url')) };"]],
-  ['9 tie ignored', ['menu: tie'], ['best < 0 || tie ||', 'best < 0 ||']],
+  ['9 unknown method is w', ['method: unknown is x'], ["get(method) ?? 'x'", "get(method) ?? 'w'"]],
+  ['9 dot segment accepted', ['path: plain dot segment'], off('need(!dots')],
+  ['9 encoded unreserved accepted', ['path: encoded dot segment', 'path: encoded letter'], off('need(!encoded')],
+  ['9 every encoding refused', ['path: encoded reserved character'], ['UNRESERVED.test(c)', 'true']],
+  ['9 menu key twice trusted', ['menu: key twice'], [' && jws.unique', '']],
+  ['9 menu unknown class trusted', ['menu: unknown class'],
+    [' && Object.values(jws.payload.menu).every((cls) => RANK.has(cls))', '']],
+  ['9 tie gives the method default', ['menu: tie of two x keys', 'menu: tie takes the highest'],
+    ['literals === best && RANK.get(value) > RANK.get(found)) {\n      found = value;',
+      'literals === best) {\n      found = byMethod;']],
+  ['9 tie takes the later key', ['menu: tie takes the highest'], [' && RANK.get(value) > RANK.get(found)', '']],
   ['9 last matching key wins', ['menu: most literal wins'], ['if (literals > best) {', 'if (true) {']],
-  ['9 menu method ignored', ['menu: method must match'], ['if (method !== request.method) continue;', '']],
+  ['9 menu method ignored', ['menu: method must match'], ['if (keyMethod !== method) continue;', '']],
   ['9 segment count ignored', ['menu: segment count'], ['if (parts.length !== segments.length) continue;', '']],
   ['9 empty segment matches', ['menu: empty segment'], ["isParam(part) ? segments[i] !== ''", 'isParam(part) ? true']],
-  ['9 any menu value', ['menu: value that is not r, w, x'], [' || !RANK.has(found)', '']],
   ['10 scope', ['scope does not cover'], off('need(last.scope')],
+  ['11 counted with no limit', ['a call with no limit is not counted control'],
+    ['if (max !== Infinity) {', '{']],
   ['11 count ignored', ['V11', 'siblings share the count'], off('need(await state.take')],
   ['rejections differ', ['rejections identical'], ['return REJECTED;', 'return { ok: false, detail: error.message };']],
 ];
 
+// Appendix B vectors. Each needs a mutant, named for it, that is its mistake and
+// that changes what is admitted or rejected.
+const VECTORS = ['V4', 'V6', 'V9', 'V11', 'V12', 'V13', 'V14', 'V15', 'V16', 'V17', 'V18', 'V19'];
+
 // need() calls with no mutant: without them the next line throws, so there is
 // nothing to show. The case 'garbage input' covers each.
-const PARSE_GUARDS = ["'no chain'", "'link encoding'", "'link json')", "'link key'", "'field form'", "'url'"];
+const PARSE_GUARDS = ["'no chain'", "'link encoding'", "'link json')", "'link key'", "'field form'", "'url'",
+  "'signature fields'", "'answer signature'"];
 
 const sourceUrl = new URL('./verifier.mjs', import.meta.url);
 const source = readFileSync(sourceUrl, 'utf8');
@@ -518,7 +612,6 @@ async function runMutant(dir, index, [, mustFail, ...edits]) {
     text = text.replace(from, () => to);
   }
   if (text === source) return { error: 'mutant is the same as the source' };
-  text = text.replace("'../../v4/poc/m1-jws.mjs'", `'${new URL('../../v4/poc/m1-jws.mjs', sourceUrl).href}'`);
   const file = join(dir, `mutant-${index}.mjs`);
   writeFileSync(file, text);
   try {
@@ -538,8 +631,8 @@ async function runMutant(dir, index, [, mustFail, ...edits]) {
   }
 }
 
-const EXPECTED_CASES = 140;
-const EXPECTED_MUTANTS = 73;
+const EXPECTED_CASES = 179;
+const EXPECTED_MUTANTS = 88;
 const { check, conclude } = makeHarness({ field: 'ok', okWord: 'ADMIT' });
 
 for (const r of await runAll(real)) {
@@ -553,19 +646,24 @@ let killed = 0;
 for (const [index, mutant] of mutants.entries()) {
   const { error, failed, missing } = await runMutant(dir, index, mutant);
   let status = 'KILLED';
+  const vector = VECTORS.find((v) => mutant[0].startsWith(`${v} `));
   if (error) status = `ERROR ${error}`;
   else if (failed.length === 0) status = 'SURVIVED';
   else if (missing.length) status = `MISSED ${missing.join(', ')}`;
+  else if (vector && !failed.includes(vector)) status = 'REASON ONLY';
   else killed += 1;
   console.log(`${status}  ${mutant[0]} -> ${(failed ?? []).join(' | ')}`);
 }
 rmSync(dir, { recursive: true, force: true });
 
+const unproven = VECTORS.filter((v) => !mutants.some(([id, must]) => id.startsWith(`${v} `) && must.includes(v)));
+for (const v of unproven) console.log(`NO MUTANT for vector ${v}`);
 const uncovered = uncoveredNeeds();
 for (const text of uncovered) console.log(`NO MUTANT for: ${text}`);
 console.log(`\nMUTANTS KILLED: ${killed}/${mutants.length}`);
 check('every mutant killed, every need() has one', true, {
-  ok: killed === mutants.length && mutants.length === EXPECTED_MUTANTS && uncovered.length === 0,
+  ok: killed === mutants.length && mutants.length === EXPECTED_MUTANTS && uncovered.length === 0 &&
+    unproven.length === 0,
   reason: 'mutants',
 }, 'mutants');
 conclude(EXPECTED_CASES + 1);

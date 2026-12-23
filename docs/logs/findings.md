@@ -14,6 +14,54 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-23 — IETF -05 test program built; seven gaps in the text closed
+
+### Decision
+
+The user approved all the corrections that the test program found, and two
+references to the program in the draft (Section 10 and Appendix B). The program
+is cited and not attached, and it is not required for conformance. Rules added:
+
+- Step 2 compares the parent digest. The text said that a signature covers it,
+  and no step compared it.
+- The nonce is checked and recorded in one step.
+- Step 8 compares the name of the check.
+- A covered Content-Digest is always compared, also when no content arrived.
+- A tie in a menu gives the highest class of the tied keys.
+- A repeated key makes a link or an answer rejected and a menu untrusted.
+- A path with a dot segment or a percent-encoded unreserved character is
+  rejected.
+
+Clearer wording: a separate chain needs a new Delegate key; a call with no limit
+is not counted; exactly one signature has the tag; the menu algorithm is Ed25519
+(RFC 9864); V4 and V16 corrected; V18 and V19 added. Section 11 warns that a
+Service can accept one operation under two paths.
+
+`%2F` is not forbidden, because some APIs need it in a path.
+
+### Evidence
+
+- `node ietf/v6/poc/verifier-check.mjs`: RESULT 180/180 (179 cases and one
+  summary line), 88 of 88 mutants killed, exit 0. The user ran it on 2026-12-23
+  at these counts and pasted the output. The first version (ad6d7dd, 141/141,
+  73/73) was also run by the user.
+- Each reject case has a control that is admitted. Each Appendix B vector has a
+  mutant with its named mistake, and that mutant changes admit or reject.
+- V16 as first written did not find its mistake: a verifier that does not
+  require the method to be covered also rejected it, because the signature did
+  not verify.
+- With a nonce check in two steps, two copies of one x call at the same time
+  were both admitted.
+- The signature base gives the signature of the example in RFC 9421, Appendix
+  B.2.6.
+
+### Not tested
+
+A real server or Attestation Issuer; more than one process or a shared store;
+the maximum time between created and expires; how answers are fetched; a second
+signature in a form that the strict parser does not have (the program rejects
+the request, the draft does not ask for this). No external review.
+
 ## 2026-12-23 — IETF -05 correction set: links tied to the parent, request signature covers the call
 
 ### Decision
