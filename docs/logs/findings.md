@@ -14,6 +14,25 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-23 — IETF: Thomas Madaras agrees with the evidence split; no reply now; no change to -05
+
+### Evidence
+
+- Received text: `ietf/v5/docs/oauth-wg-madaras-evidence-received-2026-12-23.md`.
+- It agrees that the customer's signature, the broker's signature and the
+  timestamp each prove a different thing. It adds that to admit an order is not
+  to execute or settle it. It asks no question.
+- -05 already fits this: the verifier only admits or refuses a call (Section 2),
+  and a counted call stays counted if it fails or its result is not known
+  (Section 4.3).
+
+### Decision
+
+- The user approved: no reply now, and no change to -05.
+- The mail calls this a point of alignment between the delegation and receipt
+  specifications, and names GNA and PRE-RCT. The decision of 2026-12-22 stands:
+  no promise to cite them. Evidence of settlement belongs in the receipt format.
+
 ## 2026-12-23 — IETF: Jonghak Na on the agent's signature for x calls; reply sent; no change to -05
 
 ### Evidence
