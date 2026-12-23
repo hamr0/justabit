@@ -14,7 +14,7 @@
         <email>avoidaccess@msn.com</email>
       </address>
     </author>
-    <date year="2026" month="November" day="15"/>
+    <date year="2026" month="December" day="23"/>
     <area>Security</area>
     <workgroup>Web Authorization Protocol</workgroup>
     <keyword>OAuth</keyword>
@@ -396,12 +396,10 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           same step, so that two requests at the same time cannot both use
           the last call. Links with the same root share the count, so one
           Delegate can use calls that another expected. A Delegator that
-          does not want this starts a separate chain with a new Delegate
-          key. A new key is needed because some signature algorithms give
-          the same signature, and so the same chain identifier, for the
-          same content. A call that was admitted when no limit applied is
-          not counted. A counted call stays counted if it fails or if its
-          result is not known.
+          does not want this starts a separate chain
+          (<xref target="chain-identifier"/>). A call that was admitted
+          when no limit applied is not counted. A counted call stays
+          counted if it fails or if its result is not known.
         </t>
         <t>
           Counts are kept per verifier. N verifiers that share no state
@@ -452,6 +450,15 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           does not give a new count.
         </t>
         <t>
+          A new grant MUST have a root link that differs from every
+          earlier one, for example in its Delegate key, also when its
+          terms are the same. Otherwise some signature algorithms give the
+          same chain identifier, and the new grant shares the count and
+          the revoked mark of the old one. A link is never changed in
+          place. New terms for the first grant need a new root link, and
+          so give a new chain identifier.
+        </t>
+        <t>
           Some signature algorithms let anyone change a valid signature
           into a second valid one, which would give a new identifier and a
           new count. A verifier MUST accept only one form of the signature
@@ -468,8 +475,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <t>
           A verifier MAY mark a chain identifier as revoked. It MUST then
           reject every request on that chain, with the same outcome as any
-          other rejection. The mark is local to that verifier. This is not
-          a revocation protocol.
+          other rejection. The mark is local to that verifier. It stops
+          the whole chain, and cannot stop one child link alone. This is
+          not a revocation protocol.
         </t>
       </section>
 
@@ -673,6 +681,7 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <li>
           <t>
             Verify the signature of L(0) with a key from the trust source,
+            in its one accepted form (<xref target="chain-identifier"/>),
             and of each later link with the key named in the link before
             it. For each link after the root, reject unless its parent
             digest is the SHA-256 digest of the link before it.
@@ -705,7 +714,8 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         </li>
         <li>
           <t>
-            Derive the chain identifier. Reject if it is marked as
+            Derive the chain identifier
+            (<xref target="chain-identifier"/>). Reject if it is marked as
             revoked.
           </t>
         </li>
@@ -719,10 +729,12 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         </li>
         <li>
           <t>
-            Find the class of the call (<xref target="action-class"/>).
-            Reject if it is higher than the class allowed. Then check and
-            record the nonce of the request signature in one step. Reject
-            if the call is x and the nonce was seen before.
+            Reject if the path can be read in two ways
+            (<xref target="declared-menu"/>). Find the class of the call
+            (<xref target="action-class"/>). Reject if it is higher than
+            the class allowed. Then check and record the nonce of the
+            request signature in one step. Reject if the call is x and the
+            nonce was seen before.
           </t>
         </li>
         <li>
@@ -785,6 +797,16 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <xref target="I-D.reece-wimse-cross-org-delegation"/> and
         <xref target="I-D.sweeney-wimse-credential-delegation"/> are also
         close to this work.
+        <xref target="I-D.jejelowo-oauth-delegated-grant-chains"/> carries
+        a chain in one token that an authorization server signs, with an
+        identifier for each link.
+      </t>
+      <t>
+        <strong>Actors.</strong>
+        <xref target="I-D.ietf-oauth-actor-profile"/> is the working group
+        document that names the actors in a delegation. This document does
+        not name an actor. It limits what the agent can do, and can be
+        used with that profile.
       </t>
       <t>
         <strong>Agent identity.</strong>
@@ -1066,6 +1088,22 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           <date day="25" month="September" year="2026"/>
         </front>
         <seriesInfo name="Internet-Draft" value="draft-schrock-action-evidence-boundary-07"/>
+      </reference>
+      <reference anchor="I-D.ietf-oauth-actor-profile" target="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-actor-profile-00">
+        <front>
+          <title>OAuth Actor Profile for Delegation</title>
+          <author initials="K." surname="McGuinness"><organization>Independent</organization></author>
+          <date year="2026" month="December" day="18"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-ietf-oauth-actor-profile-00"/>
+      </reference>
+      <reference anchor="I-D.jejelowo-oauth-delegated-grant-chains" target="https://datatracker.ietf.org/doc/html/draft-jejelowo-oauth-delegated-grant-chains-03">
+        <front>
+          <title>Cross-Organization Delegated Grants: An OAuth Profile for Actor Chains, Attenuating Authorization Details and Token Status</title>
+          <author initials="F. B." surname="Jejelowo"><organization>Decionis, Inc.</organization></author>
+          <date year="2026" month="December" day="22"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-jejelowo-oauth-delegated-grant-chains-03"/>
       </reference>
       <reference anchor="I-D.klrc-aiagent-auth" target="https://datatracker.ietf.org/doc/draft-klrc-aiagent-auth/">
         <front>
@@ -1411,7 +1449,13 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         </li>
         <li>
           <t>
-            Stated that an admitted call stays counted, that counts do not
+            A new grant has a root link that differs from every earlier
+            one.
+          </t>
+        </li>
+        <li>
+          <t>
+            Stated that a counted call stays counted, that counts do not
             limit value, and that the count is the last step.
           </t>
         </li>

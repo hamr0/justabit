@@ -14,6 +14,45 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-23 — IETF -05: grant identifier thread read in full; five changes; whole-document read
+
+### Decision
+
+The user approved five changes after the OAuth list thread "Grant identifier
+for delegated grants":
+
+- Section 4.5: a new grant MUST have a root link that differs from every earlier
+  one, also when its terms are the same.
+- Section 4.5: a link is never changed in place, so new terms for the first
+  grant give a new chain identifier.
+- Section 4.5, honest limit: the revoked mark stops the whole chain and cannot
+  stop one child link alone.
+- Section 9: cites draft-ietf-oauth-actor-profile-00, now a working group
+  document. It names the actors; this draft limits what the agent can do.
+- Section 9: cites draft-jejelowo-oauth-delegated-grant-chains-03.
+
+The whole-document read found three places where the text did not match an
+approved rule. Step 2 now points to the one accepted form of the root signature,
+step 9 to the path rule, and Appendix C says "counted call". Date set to
+23 December 2026; it has to match the day of submission.
+
+### Evidence
+
+- The thread has 32 messages (2026-12-18 to 2026-12-23 01:56 UTC), read in full
+  in the archive. Earlier entries say "about 40"; that number was an estimate.
+  Not read: the review texts attached to three messages.
+- The thread agrees that a grant identifier gives no authority, that a new grant
+  gets a new identifier even on the same terms, and that an identifier does not
+  show which terms were approved.
+- Arjun Garg will write a short companion draft and show it on the list first.
+- xmllint exit 0; no dangling, duplicate or uncited reference (exit 0). The test
+  program is not changed.
+
+### Open before submission
+
+author-tools (the user); `/branch-review`; push and merge, so that the link to
+the test program works.
+
 ## 2026-12-23 — IETF -05 test program built; seven gaps in the text closed
 
 ### Decision
