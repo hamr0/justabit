@@ -66,16 +66,16 @@
         agent only with the same authority or less.
       </t>
       <t>
-        A floor is the least strict set of rules that applies to a
-        request. It has two parts. The action floor sets which calls are
-        allowed: r (reads), w (changes that can be set back), and x
-        (calls that cannot be undone), each with an optional count. The
-        person floor names the checks that an Attestation Issuer has to
-        answer about the person or organization behind the agent, with a
-        signed yes or no and never the data behind it. A floor starts
-        broad and can always be tightened, never loosened. The same
-        mechanism therefore fits a simple personal automation, a
-        business process, and a regulated transaction.
+        A floor is the set of rules that a request has to meet. A link can
+        add to it and can never take away from it. It has two parts. The
+        action floor sets which calls are allowed: r (reads), w (changes
+        that can be set back), and x (calls that cannot be undone), each
+        with an optional count. The person floor names the checks that an
+        Attestation Issuer has to answer about the person or organization
+        behind the agent, with a signed yes or no and never the data
+        behind it. A floor starts broad and can always be tightened, never
+        loosened. The same mechanism therefore fits a simple personal
+        automation, a business process, and a regulated transaction.
       </t>
       <t>
         A signed menu gives the class of each call. Without a trusted
@@ -124,7 +124,8 @@
       <dl newline="false" spacing="normal">
         <dt>Link:</dt>
         <dd>
-          One signed grant: scope, floor, and expiry.
+          One signed grant: scope, floor, expiry, and the key of the
+          Delegate. Every link after the first is tied to its parent.
         </dd>
         <dt>Chain:</dt>
         <dd>
@@ -150,8 +151,8 @@
         </dd>
         <dt>Floor:</dt>
         <dd>
-          The least strict set of rules that applies to a request. It
-          has an action floor and a person floor.
+          The set of rules that a request has to meet. It has an action
+          floor and a person floor.
         </dd>
         <dt>Base floor:</dt>
         <dd>
@@ -165,6 +166,16 @@
           A party that answers a named check with a signed yes, no, or
           refusal, bound to a nonce and an expiry. Each jurisdiction or
           deployment decides who may be one.
+        </dd>
+        <dt>Trust source:</dt>
+        <dd>
+          The verifier's own configuration of keys: who may start a chain,
+          who may sign a menu, and which Attestation Issuers it trusts for
+          each check.
+        </dd>
+        <dt>Harness:</dt>
+        <dd>
+          The software that runs an agent and passes on its calls.
         </dd>
         <dt>Scope:</dt>
         <dd>
@@ -199,15 +210,21 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
       <section anchor="rfc9421-profile" numbered="true" toc="default">
         <name>The Request Signature</name>
         <t>
-          The sender MUST sign the request with <xref target="RFC9421"/>,
-          using the key that L(n) names for its Delegate, and MUST cover
-          the Agent-Delegation field. The signature MUST include the
+          The Delegate that sends the request MUST sign it with
+          <xref target="RFC9421"/>, using the key that L(n) names. The
+          signature MUST cover the Agent-Delegation field, the method
+          (<tt>@method</tt>), the target (<tt>@target-uri</tt>), and, if
+          the request has content, the Content-Digest field
+          <xref target="RFC9530"/>. Without these, a signature could be
+          moved to another call. The signature MUST include the
           <tt>keyid</tt>, <tt>alg</tt>, <tt>created</tt>,
           <tt>expires</tt>, and <tt>nonce</tt> parameters, and the
           <tt>tag</tt> "agent-delegation". A verifier MUST reject a
-          request whose signature has expired. A verifier that needs a
-          nonce of its own choosing SHOULD ask for it with the
-          Accept-Signature field.
+          request whose signature has expired. It MUST reject an x call
+          whose nonce it has already seen before that expiry, and SHOULD
+          do the same for other calls. A verifier that needs a nonce of
+          its own choosing SHOULD ask for it with the Accept-Signature
+          field.
         </t>
         <t>
           The nonce of this signature binds one HTTP message. The nonce of
@@ -231,9 +248,13 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
       <section anchor="attenuation" numbered="true" toc="default">
         <name>A Link Can Only Narrow</name>
         <t>
-          Each link MUST name the public key of its Delegate. The key that
-          signs L(0) MUST come from the verifier's trust source, and never
-          from the message. For every link L(i) after the root:
+          Each link MUST name the public key of its Delegate. The
+          signature of a link MUST cover its scope, floor, expiry, and
+          Delegate key and, for every link after the root, the SHA-256
+          digest of the parent link as sent. A link therefore cannot be
+          moved under another parent. The key that signs L(0) MUST come
+          from the verifier's trust source, and never from the message.
+          For every link L(i) after the root:
         </t>
         <ol spacing="normal" type="1">
           <li>
@@ -274,7 +295,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
       <section anchor="tighten-only" numbered="true" toc="default">
         <name>Tighten Only</name>
         <t>
-          The Service sets the base floor. It decides which classes of
+          The Service sets the base floor. Where the Service does not
+          verify this profile, the party that runs the verifier sets it,
+          for its own verifier only. The base floor says which classes of
           call need a chain, the highest class it allows, any counts, and
           any checks. A call that the Service accepts without a chain is
           outside this document.
@@ -344,12 +367,16 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           actionClass x with xBudget 2.
         </t>
         <t>
-          The verifier keeps one count per chain and per limited class. It
-          MUST check and reduce the count in the same step, so that two
-          requests at the same time cannot both use the last call. At
-          zero, it MUST reject the request and MUST NOT disclose the
-          count. A call that was admitted stays counted if it fails or if
-          its result is not known.
+          For each chain and each limited class, the verifier counts the
+          calls that it has admitted. It MUST reject a call if this count
+          has reached the limit that applies to the request, and MUST NOT
+          disclose the count. It MUST check and increase the count in the
+          same step, so that two requests at the same time cannot both use
+          the last call. Links with the same root share the count, so one
+          Delegate can use calls that another expected. A Delegator that
+          does not want this starts separate chains. A call that was
+          admitted stays counted if it fails or if its result is not
+          known.
         </t>
         <t>
           Counts are kept per verifier. N verifiers that share no state
@@ -392,17 +419,18 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <name>The Chain Identifier</name>
         <t>
           The verifier derives the chain identifier itself: the SHA-256
-          digest <xref target="RFC6234"/> of the signature value of L(0),
-          in the encoding used on the wire. It MUST NOT take the
-          identifier from the request. Every link of a chain gives the
-          same identifier, so a new child link does not give a new count.
+          digest <xref target="RFC6234"/> of the signature bytes of L(0),
+          as sent. It MUST NOT take the identifier from the request. Every
+          link of a chain gives the same identifier, so a new child link
+          does not give a new count.
         </t>
         <t>
           Some signature algorithms let anyone change a valid signature
           into a second valid one, which would give a new identifier and a
           new count. A verifier MUST accept only one form of the signature
-          of L(0): for ECDSA, only the lower of the two possible s values.
-          Ed25519 <xref target="RFC8032"/> has only one form.
+          of L(0): one encoding and, for ECDSA, only the lower of the two
+          possible s values. Ed25519 <xref target="RFC8032"/> has only one
+          form.
         </t>
         <t>
           Other work gives a grant an identifier that the authorization
@@ -512,7 +540,7 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           </li>
           <li>
             <t>
-              name the check, and give the result as yes or no;
+              name the check, and give the result: yes, no, or refused;
             </t>
           </li>
           <li>
@@ -546,7 +574,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <t>
           The answer is about the party that signed L(0). How the
           Attestation Issuer checks that party, and how it ties the party
-          to the key, is outside this document.
+          to the key, is outside this document. So is the way that the
+          nonce reaches the Attestation Issuer and the answer reaches the
+          verifier.
         </t>
         <t>
           A verifier can use one answer for every request on the chain
@@ -560,10 +590,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <t>
           A signed no means that the check failed. If the Attestation
           Issuer cannot or will not answer, for example because its data
-          is incomplete, it MUST return a signed refusal with the same
-          nonce, chain identifier, and expiry. It MUST NOT guess. A
-          verifier MUST NOT treat a refusal as a no, and MUST NOT admit a
-          request on either.
+          is incomplete, it MUST return a signed answer with the result
+          refused. It MUST NOT guess. A verifier MUST NOT treat a refusal
+          as a no, and MUST NOT admit a request on either.
         </t>
       </section>
 
@@ -612,8 +641,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         </li>
         <li>
           <t>
-            Verify the request signature with the key named in L(n)
-            (<xref target="rfc9421-profile"/>).
+            Verify the request signature with the key named in L(n), and
+            check what it covers, its expiry, and the digest of the
+            content (<xref target="rfc9421-profile"/>).
           </t>
         </li>
         <li>
@@ -651,19 +681,21 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <li>
           <t>
             Find the class of the call (<xref target="action-class"/>).
-            Reject if it is higher than the class allowed.
+            Reject if it is higher than the class allowed, or if it is x
+            and the nonce of the request signature was seen before.
           </t>
         </li>
         <li>
           <t>
-            Apply the Service's own policy, including whether the scope
-            covers the call.
+            Reject if the scope of L(n) does not cover the call. What each
+            capability string covers is for the Service to define. Then
+            apply any other policy of the Service.
           </t>
         </li>
         <li>
           <t>
-            If a limit applies to the class, check and reduce the count in
-            one step. Reject at zero.
+            If a limit applies to the class, check and increase the count
+            in one step. Reject if the limit has been reached.
           </t>
         </li>
       </ol>
@@ -806,9 +838,11 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         </li>
         <li>
           <t>
-            <strong>Replay.</strong> A nonce does not stop the same
-            message from being sent again. A verifier needs its own replay
-            defense, such as a list of used nonces.
+            <strong>Replay.</strong> Someone can send a copied request
+            again until its signature expires. The nonce rule in
+            <xref target="rfc9421-profile"/> stops this for x calls at one
+            verifier. Verifiers that share no state do not share their
+            lists of nonces.
           </t>
         </li>
         <li>
@@ -861,8 +895,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           <t>
             <strong>The method default can be too loose.</strong> GET,
             HEAD, OPTIONS, and QUERY are r, but some APIs change something
-            on a GET, against <xref target="RFC9110"/>. A menu can correct
-            this.
+            on a GET, against <xref target="RFC9110"/>. PUT and PATCH are
+            w, but some of them grant access or cannot be undone. A menu
+            can correct this.
           </t>
         </li>
         <li>
@@ -940,6 +975,7 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.8174.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9651.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9421.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9530.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9110.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.10008.xml"/>
       <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.7515.xml"/>
@@ -1217,9 +1253,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
       <t>
         This appendix is non-normative. Each vector is a case that a
         verifier gets wrong if it skips one check. All other parts of each
-        chain and request are valid. V4 to V11 keep their numbers from
-        earlier revisions. The author derived them by hand, and no code
-        runs them yet.
+        chain and request are valid. V4, V6, V9, and V11 keep their
+        numbers from earlier revisions. The author derived them by hand,
+        and no code runs them yet.
       </t>
       <table>
         <thead>
@@ -1230,10 +1266,12 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           <tr><td>V6</td><td>L(0): scope booking:read. L(1): scope booking:read, booking:create. L(2): scope booking:read.</td><td>reject: L(1) adds booking:create</td><td>checks only the last pair of links</td></tr>
           <tr><td>V9</td><td>One link: actionClass r. Request: POST /check to https://api.example.com. The menu has a trusted signature and declares POST /check as r, with iss https://attacker.example.com.</td><td>reject: iss is not the origin, so POST is x (<xref target="declared-menu"/>)</td><td>does not compare iss with the origin</td></tr>
           <tr><td>V11</td><td>One link: actionClass x, xBudget 2. Four x calls; the fourth sends its own chain identifier.</td><td>admit, admit, reject, reject</td><td>takes the chain identifier from the request</td></tr>
-          <tr><td>V12</td><td>One link: actionClass x, xBudget N-1. N x calls at the same time.</td><td>N-1 admitted, exactly one rejected (<xref target="write-budget"/>)</td><td>checks and reduces the count in two steps</td></tr>
+          <tr><td>V12</td><td>One link: actionClass x, xBudget N-1. N x calls at the same time.</td><td>N-1 admitted, exactly one rejected (<xref target="write-budget"/>)</td><td>checks and increases the count in two steps</td></tr>
           <tr><td>V13</td><td>One link that names key A. The request is signed with key B.</td><td>reject (<xref target="rfc9421-profile"/>)</td><td>accepts any valid signature</td></tr>
           <tr><td>V14</td><td>A chain that needs one check. The answer is a signed yes with the right nonce and the identifier of another chain.</td><td>reject (<xref target="answer-content"/>)</td><td>does not compare the chain identifier</td></tr>
           <tr><td>V15</td><td>One link with no actionClass. A GET, then a PUT. No menu.</td><td>admit, reject (<xref target="action-class-values"/>)</td><td>treats a missing class as no limit</td></tr>
+          <tr><td>V16</td><td>A valid signed GET. The same signature is sent with the method DELETE, and the chain allows x.</td><td>reject (<xref target="rfc9421-profile"/>)</td><td>does not check that the signature covers the method</td></tr>
+          <tr><td>V17</td><td>Two chains whose root links both name key A. The first allows only r and the second allows x. A child link of the first chain is sent under the root of the second.</td><td>reject (<xref target="attenuation"/>)</td><td>does not check the digest of the parent link</td></tr>
         </tbody>
       </table>
     </section>
@@ -1279,8 +1317,20 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <li>
           <t>
             Each link names the key of its Delegate, and that key signs
-            the next link or the request. Earlier revisions did not say
+            the next link or the request. The signature of a link covers
+            its parent, and the signature of a request covers the method,
+            the target, and the content. Earlier revisions did not say
             this.
+          </t>
+        </li>
+        <li>
+          <t>
+            A verifier rejects a repeated nonce on an x call.
+          </t>
+        </li>
+        <li>
+          <t>
+            Links with the same root share one count of admitted calls.
           </t>
         </li>
         <li>
@@ -1319,7 +1369,7 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         </li>
         <li>
           <t>
-            Rewrote V4 and V9, and added V12 to V15.
+            Rewrote V4 and V9, and added V12 to V17.
           </t>
         </li>
         <li>

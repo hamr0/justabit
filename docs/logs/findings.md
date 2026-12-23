@@ -14,6 +14,40 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-23 — IETF -05 correction set: links tied to the parent, request signature covers the call
+
+### Decision
+
+The user approved the correction set on 2026-12-23. An end-to-end read of the
+-05 text, done as an implementer would read the verification steps, found it.
+Four rules added:
+
+- **A link is tied to its parent.** The signature of a link covers its scope,
+  floor, expiry and Delegate key and, after the root, the SHA-256 digest of the
+  parent link as sent. Without this, a link could be moved under another parent
+  that names the same key.
+- **The request signature covers the call:** the Agent-Delegation field, the
+  method, the target and, if there is content, the Content-Digest field
+  (RFC 9530). The class of a call depends on its method, so a signature that
+  leaves the method out could be used again for a call of a higher class.
+- **A repeated nonce on an x call is rejected** (MUST; SHOULD for r and w). This
+  holds at one verifier only, and the text says so.
+- **Links with the same root share one count** of admitted calls. A Delegator
+  that wants separate counts starts separate chains.
+
+Smaller corrections: a simpler definition of "floor"; the scope check is its own
+step; "trust source" and "harness" are defined; a refusal is a third result of a
+signed answer; Security warns that some PUT and PATCH calls are really x; vectors
+V16 and V17 added.
+
+### Evidence
+
+- The four gaps are read from the text, not run. No code tests the new rules at
+  the time of this entry.
+- The corrected XML is well formed (xmllint exit 0) and has no dangling
+  reference, duplicate anchor or uncited reference (exit 0). It has 5,762 words,
+  against 11,172 in -04, counted the same way.
+
 ## 2026-12-23 — IETF -05 full text in the working copy: three security gaps of -04 closed
 
 ### Decision
