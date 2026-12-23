@@ -14,6 +14,192 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-22 — IETF track purpose: an accountable party behind each chain; x stays open
+
+### Decision
+
+The user decided on 2026-12-22 and approved the text on 2026-12-23, after a
+second mail from Jonghak Na (who signs a receipt that ties the grant to the
+chain) and one from Thomas Madaras:
+
+- **Purpose.** Slow down unattended automation where it can do harm, and put
+  an accountable person or organization behind it. PRD §1.1 states it.
+- **An additional layer, set by risk.** r with or without a chain, w where the
+  service or the owner wants one, x where it matters most. A personal agent on
+  general APIs may never need one. -04 fits this: its verification procedure
+  applies to a request that carries an Agent-Delegation field.
+- **x stays open.** The session first advised a SHOULD for a human start, a
+  short expiry and an xBudget on chains that allow x. The user rejected a
+  required count: a standard is broad by design, with options to tighten. The
+  session withdrew the advice. No number still means no limit.
+- **The floor on the person covers the whole chain.** This stays. A
+  deployment that wants a stricter check for x can start a separate chain
+  with a tighter floor.
+- **KYA (know your agent)** rules are expected to form later. The draft leaves
+  room for them and does not define them.
+- **One person with two identities is not a goal**, as -04 Section 1 says.
+  Distinct approvers are a matter for receipt formats.
+- **Receipts stay outside the draft.** The position given to Jonghak: the
+  customer signs the grant with the chain identifier at the start, the broker
+  signs a receipt per order, and an independent timestamp (RFC 3161 from an
+  accredited CA or QTSP, or OpenTimestamps) proves only the time.
+
+### The -05 change list, settled
+
+Items 1 to 8 of the list in the entry below stand. Items 9 (a receipt can
+carry the chain identifier) and 10 (relate it to the "grant identifier"
+thread, read first) are in. Items 11 (one limit across several verifiers) and
+12 (fwdloop) are out. New:
+
+13. Section 1, one paragraph, no MUST or SHOULD:
+
+> This profile is an additional layer, used where the risk calls for it. Its
+> aim is to slow down unattended automation where it can do harm, and to put
+> an accountable person or organization behind it. An r call can be made with
+> or without a chain. A w call can need one where the service or the owner
+> wants it. An x call is where a chain matters most: it can start with a human
+> act, expire soon, and carry a count. The service, the owner, or a rule that
+> applies to them decides what is required. Rules on agent identity, sometimes
+> called "know your agent", are still forming, and this document leaves room
+> for them.
+
+### Limits, stated on purpose
+
+- Tracing is indirect: the verifier sees a yes/no, and only an issuer that
+  kept a record can name the person. The draft does not require that record.
+- An open x chain has no brake on x calls after the start, except its expiry.
+- The flight example in -04 is a personal agent that makes an x call, so the
+  text says a personal agent "may never need" a chain, not that it never does.
+
+## 2026-12-22 — Thomas Madaras (OAuth WG) and Daniel Hill (Arcaeon) answered; the one -05 change list
+
+### Evidence
+
+- Thomas Madaras, OAuth list, 2026-12-21:
+  `ietf/v5/docs/oauth-wg-madaras-binding-received-2026-12-21.md`; the reply:
+  `ietf/v5/docs/oauth-wg-madaras-binding-reply-sent-2026-12.md`. His three
+  drafts (GNA, PRE-RCT, HAE, all -00) were read in full: expired June 2026,
+  no mention of delegation or a chain. The IETF IPR search page blocked the
+  automated read, so IPR on them is NOT checked.
+- Daniel Hill, direct email, four messages:
+  `ietf/v5/docs/arcaeon-correspondence-2026-12.md`. His README (arcaeon
+  0.11.1) was read, not run: the chain has no key, so a full rewrite from the
+  first row verifies; only a pin held outside catches it.
+- The Jonghak reply record says date and channel were not given. The list
+  archive now shows both: 2026-12-21, OAuth list,
+  https://mailarchive.ietf.org/arch/msg/oauth/yyIXUXRWyYZraCVNWNVVuDMjjEk/
+  (it also carries a second sign-off line, "Ciao, Amr"). His question:
+  https://mailarchive.ietf.org/arch/msg/oauth/IEu6RiBE92iP62vL9rLvQl_UeL8/
+
+### The -05 change list (replaces the lists in the two 2026-12-21 entries)
+
+Promised in public or in a reply:
+
+1. Appendix B: concurrent-admission case, N simultaneous requests against a
+   budget of N-1, exactly one rejected. (Sai)
+2. Section 10.4: counts do not bound value; point to RFC 9396. (Sai)
+3. Sections 10 and 17: optional MAY, a revoked flag keyed on the chain
+   identifier, local to one verifier, and the text says so. A revoked chain
+   gets the uniform rejection of Section 13. (Sai, Thomas)
+4. Section 2: the Attestation Issuer is open per jurisdiction; the answer
+   shape is fixed. (Jonghak)
+5. Section 13 step 5: the trust source is where a deployment applies its
+   accreditation and liability rules; the draft does not define how an issuer
+   checks the person. (Jonghak)
+6. Appendix A: a new direction, an accredited CA or QTSP, with what it lacks
+   and its two limits. (Jonghak)
+
+Told to someone as the draft's position, but -04 does not state it:
+
+7. Section 10.2: a count spent at admission is not restored when the call
+   fails or its outcome is unknown. (Daniel)
+8. Section 3 or 6: authentication is out of scope. (Sai)
+
+Not promised, for the user to decide:
+
+9. Section 3: one sentence, a receipt or record can carry the chain
+   identifier; a signature over both is what binds them.
+10. Section 10.3: read the OAuth list thread "Grant identifier for delegated
+    grants" (from 2026-12-18) and state how the chain identifier relates.
+11. Section 10.4: one limit across several verifiers by splitting the budget
+    at delegation. Needs a link bound to one verifier, which -04 lacks.
+12. Appendix A direction 4: add fwdloop.
+
+At opening: re-check the version of every cited draft.
+
+### Decided against
+
+A value-weighted budget; automatic suspension; a grant pointer in the floor
+answer; a requirement that binds the chain to the action, policy decision and
+receipt; defining records; a promise to cite GNA, PRE-RCT or HAE; adding
+Arcaeon to bareloop.
+
+## 2026-12-21 — OAuth WG: Jonghak Na on the Attestation Issuer role; issuers open per jurisdiction, one answer shape; three -05 commitments
+
+### Evidence
+
+- Received on or before 2026-12-21 (no date given):
+  `ietf/v5/docs/oauth-wg-jonghak-issuer-received-2026-12.md`. Accredited
+  Korean CAs (Electronic Signature Act) and EU QTSPs already verify legal
+  real-name identity; asks whether issuer trustworthiness can be stated, and
+  whether the floor answer should point to the person's signed grant. His
+  linked list message (read 2026-12-21) proposes a use case on
+  draft-chen-oauth-agent-authz-use-cases: agent grants signed with a legally
+  recognized e-signature, a broker checking each order against a KRW limit.
+- The user's reply, confirmed copied as is from the session draft:
+  `ietf/v5/docs/oauth-wg-jonghak-issuer-reply-sent-2026-12.md`.
+
+### Decision
+
+- The first draft said accreditation and liability would not be stated. The
+  user disagreed: the issuer must be open per country, using whatever
+  accreditation that country requires, as CAMARA and zkagent already are.
+  Settled as: the issuer and its accreditation are open per jurisdiction; the
+  answer shape is fixed (a signed yes/no, bound to the verifier's nonce, with
+  an expiry), so one verifier can accept issuers from many countries and no
+  raw value is disclosed. No registry of accreditation schemes.
+- The floor answer stays a bare yes/no; it does not point to the grant,
+  because a grant reference identifies the person to every verifier (-04
+  Section 1). A broker can keep the verifier-derived chain identifier
+  (Section 10.3) next to the signed grant. Per-order checks are per-call
+  argument binding, left to RFC 9396 (same answer as to TARA on value).
+- No update to the TARA reply: nothing told to Sai changes.
+
+### Commitments made in the reply (for -05)
+
+1. Section 2: the Attestation Issuer role is open per jurisdiction; the
+   answer shape is fixed.
+2. At Section 13 step 5: the trust source is where a deployment applies its
+   jurisdiction's accreditation and liability rules; the draft does not
+   define how an issuer checks the person.
+3. Appendix A: a new direction, an accredited CA or QTSP. Lacks today: an
+   online service that signs a yes/no bound to the verifier's nonce. Keep
+   both limits: the issuer-side query log (Section 14), and that a real-name
+   check shows who holds the certificate, not who controls the agent now.
+
+## 2026-12-21 — OAuth WG: TARA comments on -04 (budgets, concurrency, revocation) received and answered; four -05 commitments
+
+### Evidence
+
+- Received 2026-12-13 on the OAuth list from Sai Manjunath Reddy Katha
+  (TARA): `ietf/v5/docs/oauth-wg-tara-comments-received-2026-12-13.md`.
+- The user's reply, pasted 2026-12-21, send date not given:
+  `ietf/v5/docs/oauth-wg-tara-reply-sent-2026-12.md`.
+- The reply was checked against the posted -04: section numbers 3, 10.1-10.4,
+  17 and Appendix B match; §3 excludes per-call argument binding and cites
+  RFC 9396; §17 says the profile defines no revocation. Not checked: that
+  RFC 9396 work on value limits is "already being discussed on the list".
+
+### Commitments made in the reply (for -05; no ietf/v6 working copy yet)
+
+1. Appendix B: a concurrent-admission case: N simultaneous requests against
+   a budget of N-1, exactly one rejected.
+2. §10.4: say that counts do not bound value, as it already says for read
+   size, and point to RFC 9396 for value limits. No value-weighted budget.
+3. §17 (and §10): an optional MAY, a verifier-local revoked flag keyed on
+   the §10.3 chain identifier, with the per-verifier caveat of §10.4.
+4. Automatic suspension after repeated denials is left to operator policy.
+
 ## 2026-11-26 — CAMARA v3 posted: Governance#220, a #705 update, a SimSwapTimeFrame#4 note; PR #43 merged
 
 ### Evidence
