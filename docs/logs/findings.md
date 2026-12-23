@@ -14,6 +14,31 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-23 — IETF: Jonghak Na on the agent's signature for x calls; reply sent; no change to -05
+
+### Evidence
+
+- Received and sent texts: `ietf/v5/docs/oauth-wg-jonghak-agent-signature-received-2026-12-23.md`
+  and `ietf/v5/docs/oauth-wg-jonghak-agent-signature-reply-sent-2026-12-23.md`.
+  The user confirmed "sent as is" and did not paste the sent text back.
+- Jonghak asked if the agent's signature is a requirement for x calls or is left
+  to the use case. -05 Section 3.2 already requires it on every request that
+  carries a chain.
+- author-tools, reported by the user on 2026-12-23 for the draft at `498f4d0`:
+  "Expected a valid submissionType (stream) setting, one of IETF, IAB, IRTF,
+  independent, editorial, but found None. Will use 'IETF'" at line 2. This is the
+  known warning; `submissionType` stays absent by the 2026-09-20 decision. The
+  idnits summary and the page count were not pasted, so this is not a clean
+  idnits record.
+
+### Decision
+
+- The reply states the existing rule: authentication is the default, and
+  authorization and evidence are for the use case. The hash of the signed request
+  belongs in the receipt format, so the draft does not change.
+- Promised in the reply: tell Jonghak when -05 is posted. Jonghak offered to
+  review the accredited CA and QTSP text.
+
 ## 2026-12-23 — IETF -05: second whole-document read; six corrections
 
 ### Decision
