@@ -14,6 +14,63 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-22 — IETF track purpose: an accountable party behind each chain; x stays open
+
+### Decision
+
+The user decided on 2026-12-22 and approved the text on 2026-12-23, after a
+second mail from Jonghak Na (who signs a receipt that ties the grant to the
+chain) and one from Thomas Madaras:
+
+- **Purpose.** Slow down unattended automation where it can do harm, and put
+  an accountable person or organization behind it. PRD §1.1 states it.
+- **An additional layer, set by risk.** r with or without a chain, w where the
+  service or the owner wants one, x where it matters most. A personal agent on
+  general APIs may never need one. -04 fits this: its verification procedure
+  applies to a request that carries an Agent-Delegation field.
+- **x stays open.** The session first advised a SHOULD for a human start, a
+  short expiry and an xBudget on chains that allow x. The user rejected a
+  required count: a standard is broad by design, with options to tighten. The
+  session withdrew the advice. No number still means no limit.
+- **The floor on the person covers the whole chain.** This stays. A
+  deployment that wants a stricter check for x can start a separate chain
+  with a tighter floor.
+- **KYA (know your agent)** rules are expected to form later. The draft leaves
+  room for them and does not define them.
+- **One person with two identities is not a goal**, as -04 Section 1 says.
+  Distinct approvers are a matter for receipt formats.
+- **Receipts stay outside the draft.** The position given to Jonghak: the
+  customer signs the grant with the chain identifier at the start, the broker
+  signs a receipt per order, and an independent timestamp (RFC 3161 from an
+  accredited CA or QTSP, or OpenTimestamps) proves only the time.
+
+### The -05 change list, settled
+
+Items 1 to 8 of the list in the entry below stand. Items 9 (a receipt can
+carry the chain identifier) and 10 (relate it to the "grant identifier"
+thread, read first) are in. Items 11 (one limit across several verifiers) and
+12 (fwdloop) are out. New:
+
+13. Section 1, one paragraph, no MUST or SHOULD:
+
+> This profile is an additional layer, used where the risk calls for it. Its
+> aim is to slow down unattended automation where it can do harm, and to put
+> an accountable person or organization behind it. An r call can be made with
+> or without a chain. A w call can need one where the service or the owner
+> wants it. An x call is where a chain matters most: it can start with a human
+> act, expire soon, and carry a count. The service, the owner, or a rule that
+> applies to them decides what is required. Rules on agent identity, sometimes
+> called "know your agent", are still forming, and this document leaves room
+> for them.
+
+### Limits, stated on purpose
+
+- Tracing is indirect: the verifier sees a yes/no, and only an issuer that
+  kept a record can name the person. The draft does not require that record.
+- An open x chain has no brake on x calls after the start, except its expiry.
+- The flight example in -04 is a personal agent that makes an x call, so the
+  text says a personal agent "may never need" a chain, not that it never does.
+
 ## 2026-12-22 — Thomas Madaras (OAuth WG) and Daniel Hill (Arcaeon) answered; the one -05 change list
 
 ### Evidence

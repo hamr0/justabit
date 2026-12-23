@@ -4,7 +4,7 @@
 **Date:** 2026-08-14 (consolidated from `carrier-attestation-proposal.md`,
 `camara-plan.md`, `aaif-plan.md` — all three deleted; outward content moved to
 `docs/product/`).
-**Last updated:** 2026-10-22.
+**Last updated:** 2026-12-23.
 **Doctrine:** `CLAUDE.md` (invariants, claims discipline). This PRD is the
 *what/when/how-good*; CLAUDE.md is the *never-break*.
 
@@ -22,6 +22,37 @@ working-group scrutiny; the PoC exists to make the text undeniable. The
 decision this PRD serves: *what do we write, build, and file — in what order —
 to get the profile adopted catalog-wide, as an independent author with no
 member company behind them?*
+
+### 1.1 Purpose of the IETF track
+
+Slow down unattended automation where it can do harm, and put an accountable
+person or organization behind it. The profile is an additional layer, used
+where the risk calls for it, and broad by design with options to tighten.
+
+| Class | Is a chain needed? |
+|---|---|
+| r (reads) | With or without one |
+| w (can be set back) | Where the service or the owner wants one |
+| x (cannot be undone) | Where a chain matters most: it can start with a human act, expire soon, and carry a count |
+
+The service, the owner, or a rule that applies to them decides what is
+required. A personal agent on general APIs may never need a chain.
+
+- **Attribution.** An Attestation Issuer gives a signed yes/no about the
+  person. Each country decides who may be an issuer. A yes/no shows who is
+  behind the agent; it does not show that the person agreed to an action.
+- **Choke point.** Where a chain is required, a verifier refuses an x call
+  unless the chain allows it. An open x stays valid: no number means no
+  limit, and anyone below can only tighten it.
+- **Traceability.** The chain identifier ties calls to one root. Tracing a
+  person goes through the issuer's records, which the draft does not require;
+  each country decides what an issuer keeps and who may ask.
+- **Room for KYA (know your agent).** Rules on agent identity and risk are
+  expected to form later. The draft does not define them or wait for them.
+
+Not goals: to prove that one person backs one agent, to prove that a human is
+present, or to require a human start for every chain (an organization can
+start one). Reasons: §9, 2026-12-22.
 
 ## 2. Goals and success criteria
 
@@ -1034,6 +1065,12 @@ The full rationale for every decision lives in `docs/logs/findings.md`; this tab
 
 | Date | Decision | Status | Where |
 |---|---|---|---|
+| 2026-12-22 | IETF track purpose stated (§1.1): slow down unattended automation where it can do harm, an accountable person or organization behind it; authorization is an additional layer set by risk (r with or without, w where wanted, x where it matters most); an open x with no count stays valid; tracing left to each country, room left for KYA; -05 gets one Introduction paragraph with no MUST or SHOULD, items 9 and 10 in, items 11 and 12 out (user, approved 2026-12-23) | active | [findings.md](../logs/findings.md#2026-12-22--ietf-track-purpose-an-accountable-party-behind-each-chain-x-stays-open) |
+| 2026-12-22 | OAuth WG (Madaras) and Arcaeon (Hill) mails answered; one -05 change list replaces the lists in the two 2026-12-21 entries, with promised items, items told as the draft's position that -04 does not state, and items left for the user to decide | active | [findings.md](../logs/findings.md#2026-12-22--thomas-madaras-oauth-wg-and-daniel-hill-arcaeon-answered-the-one--05-change-list) |
+| 2026-12-21 | The Attestation Issuer and its accreditation are open per jurisdiction and the answer shape is fixed (a signed yes/no, bound to the verifier's nonce, with an expiry); the floor answer does not point to the grant; three -05 commitments | active | [findings.md](../logs/findings.md#2026-12-21--oauth-wg-jonghak-na-on-the-attestation-issuer-role-issuers-open-per-jurisdiction-one-answer-shape-three--05-commitments) |
+| 2026-12-21 | TARA comments on -04 received and answered, with four -05 commitments: a concurrent-admission case, counts do not bound value, an optional verifier-local revoked flag, and automatic suspension left to operator policy | active | [findings.md](../logs/findings.md#2026-12-21--oauth-wg-tara-comments-on--04-budgets-concurrency-revocation-received-and-answered-four--05-commitments) |
+| 2026-11-26 | CAMARA v3 posted (SimSwapTimeFrame#4 note, Governance#220, a Commonalities#705 update) and PR #43 merged; no meeting promise, and no APIBacklog#331 post until #705 or Governance#220 has an outcome | active | [findings.md](../logs/findings.md#2026-11-26--camara-v3-posted-governance220-a-705-update-a-simswaptimeframe4-note-pr-43-merged) |
+| 2026-11-26 | Sync26 operator limits arrived after #705: Post 2 states the release dates next to the #705 filing date and makes no claim that the releases followed #705 (user choice) | active | [findings.md](../logs/findings.md#2026-11-26--sync26-operator-limits-arrived-after-705-release-dates-checked-post-2-states-the-dates-and-claims-no-cause) |
 | 2026-11-25 | v3 spec §4.4 corrected: for the SIM swap age band, the SimSwapTimeFrame band table is the published menu (17 bands plus one value for "never swapped", defined once by CAMARA, full support required); no second band, no operator-chosen bands; the proposal adds only the §4.1 signature and the repeated-query note; spec §7 item 4 settled; PRD §4.4 open item 12 (user decision, "go") | active | [findings.md](../logs/findings.md#2026-11-25--v3-spec-44-the-simswaptimeframe-band-table-is-the-published-menu-no-second-band-no-operator-chosen-bands-spec-7-item-4-settled) |
 | 2026-11-25 | V3-M4 first case built: `operatorAnswer` (menu.mjs) joins the menu to the signer, `first-case.mjs` shows a shop verifying answers it did not ask for; `aud` settled with no code change; demo.mjs and m6-check.mjs stay on the raw-Ed25519 core (narrowed, user "go"); user-validated 11/11 | active | [findings.md](../logs/findings.md#2026-11-25--v3-m4-first-case-operatoranswer-joins-the-menu-to-the-signer-first-casemjs-a-shop-verifies-answers-it-did-not-ask-for-aud-settled-with-no-code-change-user-validated-1111) |
 | 2026-11-25 | V3-M3 tighten only built: one comparison in `verifyAnswer` (equal entry any answer, stricter entry pass only, looser `LOOSER`); monotonicity spike closed by a source read, not a data run; user-validated 393/393 | active | [findings.md](../logs/findings.md#2026-11-25--v3-m3-tighten-only-one-comparison-in-verifyanswer-equal-entry-any-answer-stricter-entry-pass-only-looser-looser-user-validated-393393) |
