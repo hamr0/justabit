@@ -14,6 +14,39 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-23 — IETF -05 opened as `ietf/v6`: simplified scope, four rule changes
+
+### Decision
+
+The user approved the outline and four rule changes. Plan:
+`ietf/v6/docs/change-plan-05.md`.
+
+- **Scope.** Secure by default, authenticated by default, authorized as
+  needed, one grant per job. The draft covers the API calls that a verifier
+  sees and the agents that make them; shell, files, browser and hidden traffic
+  are out of scope. The aim is to slow down unattended automation where it can
+  do harm, not to block agents or to identify people.
+- **1. A link that names no class allows only r.** -04 does not clearly say
+  what such a link allows. x stays open when the link says x.
+- **2. Named checks replace the fixed person axes** (subjectClass, tenureMin,
+  credentialAgeMin, ageMin). The list was mostly telecom, and a CA's "real,
+  verified person" had no place in it. A child can add a check, never remove
+  one. Cost: the draft no longer compares durations itself.
+- **3. classSource is removed.** A trusted menu decides if there is one, else
+  the HTTP method. Cost: a link can no longer forbid a menu.
+- **4. The service that receives the call sets the base floor**, not the
+  Attestation Issuer: it carries the risk, and a CA cannot know which calls a
+  service should allow.
+
+"Floor" stays as the one term, with two parts: an action floor and a person
+floor.
+
+### Evidence
+
+PR #45 merged to main as `b4d6de5` on 2026-12-23 with the administrator
+override, on the user's word; the branch policy blocked a normal merge.
+`/branch-review` was not run on it (documents only).
+
 ## 2026-12-22 — IETF track purpose: an accountable party behind each chain; x stays open
 
 ### Decision
