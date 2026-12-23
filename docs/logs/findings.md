@@ -14,6 +14,45 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-23 — IETF -05: second whole-document read; six corrections
+
+### Decision
+
+The user approved six corrections after a second read of the whole draft:
+
+- Section 9: the counts do not follow the "max" constraint of
+  draft-asor-wimse-agent-delegation-chain. The comparison of actionClass follows
+  its rank constraint; its limits on a count apply per token or per subtree.
+  RETRACTED: the earlier sentence, which said that the counts follow "max".
+- Section 11: new item. An agent can leave out its chain, so the limits of a
+  chain hold only for the classes of call that need one.
+- Section 5.2: new MUST. If the class of an operation depends on its query or
+  content, the menu gives the highest class it can have. Appendix C lists it.
+- Section 4.4: a signed yes shows that the person or organization passed the
+  check, not who they are.
+- Section 5.3: the match with MCP is not exact. There, destructiveHint false
+  means only additive updates, and w can also replace a value.
+- Section 8: steps 1 and 8 now name the rules on repeated keys and on unknown
+  answer members, which Sections 3.1 and 6.1 already had.
+
+### Evidence
+
+- draft-asor-wimse-agent-delegation-chain-04, Section 4.2, fetched today: a
+  per-action "max" on a count of calls "bounds nothing"; a count is bounded with
+  "max_lifetime" or "max_subtree".
+- MCP schema 2026-07-28, fetched today: destructiveHint false is "the tool
+  performs only additive updates".
+- The verifier in `ietf/v6/poc` finds the class from the method and the path
+  only, so it cannot separate operations that share one path.
+- The cited Internet-Drafts are at their latest revisions in the Datatracker.
+- xmllint exit 0; no dangling, duplicate or uncited reference (exit 0). The test
+  program is not changed and was not run again.
+
+### Open before submission
+
+author-tools (the user); `/branch-review`; push and merge, so that the link to
+the test program works.
+
 ## 2026-12-23 — IETF -05: grant identifier thread read in full; five changes; whole-document read
 
 ### Decision

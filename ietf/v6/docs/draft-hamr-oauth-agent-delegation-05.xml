@@ -433,8 +433,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           separate chain for them.
         </t>
         <t>
-          A signed yes shows who is behind the agent. It does not show
-          that the person agreed to an action.
+          A signed yes shows that the person or organization behind the
+          agent passed the check. It does not show that the person agreed
+          to an action.
         </t>
       </section>
 
@@ -519,9 +520,11 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           Where a trusted menu names the call, its class replaces the
           method default. The method and the number of segments MUST
           match, and the key with the most literal segments wins. If there
-          is a tie, the highest class among the tied keys applies. If no
-          key matches, if the menu is not trusted, or if iss is not the
-          origin of the request, the method default applies.
+          is a tie, the highest class among the tied keys applies. If the
+          class of an operation depends on its query or content, the menu
+          MUST give the highest class it can have. If no key matches, if
+          the menu is not trusted, or if iss is not the origin of the
+          request, the method default applies.
         </t>
         <t>
           The verifier compares the path of the request as it was
@@ -555,7 +558,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           The same menu can give tool hints. In MCP <xref target="MCP"/>,
           r gives readOnlyHint true; w gives readOnlyHint false and
           destructiveHint false; x gives readOnlyHint false and
-          destructiveHint true. In WebMCP <xref target="WEBMCP"/>, r gives
+          destructiveHint true. The match with MCP is not exact: there,
+          destructiveHint false means only additive updates, and w can
+          also replace a value. In WebMCP <xref target="WEBMCP"/>, r gives
           readOnlyHint true; w gives readOnlyHint false and
           consequentialHint false; x gives readOnlyHint false and
           consequentialHint true. Both say that a client cannot rely on
@@ -675,7 +680,8 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <li>
           <t>
             Read the links. Reject if the chain is longer than the
-            configured maximum.
+            configured maximum, or if a link has the same key twice in one
+            object (<xref target="header"/>).
           </t>
         </li>
         <li>
@@ -721,10 +727,13 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         </li>
         <li>
           <t>
-            For each check, verify a signed answer from an Attestation
-            Issuer that is trusted for that check. Reject unless the name
-            of the check, the nonce, and the chain identifier match, the
-            answer has not expired, and the result is yes.
+            For each check, verify a signed answer
+            (<xref target="answer-content"/>) from an Attestation Issuer
+            that is trusted for that check. Reject an answer that has the
+            same key twice in one object or a member that the verifier
+            does not know. Reject unless the name of the check, the nonce,
+            and the chain identifier match, the answer has not expired,
+            and the result is yes.
           </t>
         </li>
         <li>
@@ -792,8 +801,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         authority in JWT access tokens, names the principal, and binds
         each token to its holder's key. This document gives each call a
         class, counts calls, and learns only a yes or no about the person.
-        The comparisons of actionClass and of the counts follow the rank
-        and max constraints of that draft.
+        The comparison of actionClass follows the rank constraint of that
+        draft. Its limits on a count apply per token or per subtree; here,
+        all links with the same root share one count.
         <xref target="I-D.reece-wimse-cross-org-delegation"/> and
         <xref target="I-D.sweeney-wimse-credential-delegation"/> are also
         close to this work.
@@ -931,6 +941,14 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
             count can make any number of x calls until it expires. This is
             allowed on purpose. A Service that does not want it sets a
             tighter base floor.
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>A chain can be left out.</strong> An agent can send a
+            call without its chain. The limits of a chain hold only for
+            the classes of call that need one
+            (<xref target="tighten-only"/>).
           </t>
         </li>
         <li>
@@ -1422,8 +1440,10 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <li>
           <t>
             In a menu, a tie gives the highest class of the tied keys, and
-            a repeated key or an unknown class makes the menu untrusted. A
-            request path that can be read in two ways is rejected.
+            a repeated key or an unknown class makes the menu untrusted.
+            An operation whose class depends on its query or content gets
+            the highest class it can have. A request path that can be read
+            in two ways is rejected.
           </t>
         </li>
         <li>
