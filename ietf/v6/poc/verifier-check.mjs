@@ -1,0 +1,571 @@
+// Checks verifier.mjs against draft -05, then breaks each check once.
+//
+//   node ietf/v6/poc/verifier-check.mjs        (exit 0 = all cases and mutants hold)
+//
+// Each reject case runs twice: with its fault, and as a control with only the
+// fault removed, which must be admitted.
+//
+// NOT tested:
+// - V12 shows interleaving at `await` points in one Node process only. It says
+//   nothing about threads, processes or a shared count store.
+// - No HTTP server: a request is a plain object, header names already lower case.
+// - Where the verifier sits (section 7), Accept-Signature, how an answer is
+//   fetched, and the growth or expiry of the nonce and count stores.
+// - The answer and menu signature code is ietf/v4/poc/m1-jws.mjs, not tested here.
+import { generateKeyPairSync, sign, verify as cryptoVerify, createPublicKey, createPrivateKey } from 'node:crypto';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { makeHarness } from '../../v4/poc/check-harness.mjs';
+import { signJws } from '../../v4/poc/m1-jws.mjs';
+import * as real from './verifier.mjs';
+
+const { sha256, signatureBase } = real;
+const NOW = 1_800_000_000;
+const ORIGIN = 'https://api.example.com';
+
+const ed = () => generateKeyPairSync('ed25519');
+const [root, A, B, C, stranger, menuKey, issuer] = [ed(), ed(), ed(), ed(), ed(), ed(), ed()];
+const ecRoot = generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+const b64u = (x) => Buffer.from(x).toString('base64url');
+const jwk = (pair) => pair.publicKey.export({ format: 'jwk' });
+
+// ---- building chains, requests, menus and answers --------------------------
+
+function signBytes(pair, data) {
+  if (pair.privateKey.asymmetricKeyType === 'ed25519') return sign(null, Buffer.from(data), pair.privateKey);
+  return sign('sha256', Buffer.from(data), { key: pair.privateKey, dsaEncoding: 'ieee-p1363' });
+}
+
+// The same ECDSA signature with s in the lower or the upper half.
+function withS(signature, half) {
+  const n = 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n;
+  let s = BigInt(`0x${signature.subarray(32).toString('hex')}`);
+  if ((s > n / 2n) !== (half === 'high')) s = n - s;
+  return Buffer.concat([signature.subarray(0, 32), Buffer.from(s.toString(16).padStart(64, '0'), 'hex')]);
+}
+
+function link(signer, parent, spec) {
+  const { to = A, scope = ['all'], floor = { actionClass: 'x' }, exp = NOW + 3600, extra = {}, edit, half } = spec;
+  const payload = { scope, floor, exp, key: jwk(to), ...(parent ? { parent: sha256(parent) } : {}), ...extra };
+  const text = edit ? edit(JSON.stringify(payload)) : JSON.stringify(payload);
+  const first = b64u(text);
+  let signature = signBytes(signer, first);
+  if (half) signature = withS(signature, half);
+  return Buffer.from(`${first}.${b64u(signature)}`);
+}
+
+// Each link is signed by the Delegate of the link before it, unless `by` says else.
+function chain(specs, rootSigner = root) {
+  const links = [];
+  let signer = rootSigner;
+  for (const spec of specs) {
+    links.push(link(spec.by ?? signer, links.at(-1), spec));
+    signer = spec.to ?? A;
+  }
+  return links;
+}
+const one = (spec = {}) => chain([spec]);
+const chainId = (links) => sha256(Buffer.from(links[0].toString().split('.')[1], 'base64url'));
+const field = (links) => links.map((l) => `:${l.toString('base64')}:`).join(', ');
+
+let counter = 0;
+function request(links, o = {}) {
+  const { method = 'GET', path = '/items', body, key = A, alg = 'ed25519', expires = NOW + 60,
+    tag = 'agent-delegation', omit = [], add = [], drop, label = 'sig1' } = o;
+  const nonce = o.nonce ?? `nonce-${++counter}`;
+  const req = { method, url: ORIGIN + path, headers: { 'agent-delegation': field(links) } };
+  if (body !== undefined) {
+    req.body = Buffer.from(body);
+    req.headers['content-digest'] = `sha-256=:${sha256(req.body, 'base64')}:`;
+  }
+  const components = ['@method', '@target-uri', 'agent-delegation', ...(body === undefined ? [] : ['content-digest'])]
+    .filter((c) => !omit.includes(c));
+  const params = { created: NOW, keyid: `"${b64u(JSON.stringify(jwk(key)))}"`, alg: `"${alg}"`,
+    expires, nonce: `"${nonce}"`, tag: `"${tag}"` };
+  delete params[drop];
+  const paramsText = `(${[...components, ...add].map((c) => `"${c}"`).join(' ')})` +
+    Object.entries(params).map(([n, v]) => `;${n}=${v}`).join('');
+  // A component the signer cannot resolve ('@query') is listed but has no line.
+  const base = signatureBase(req, [...components, ...add.filter((c) => c !== '@query')], paramsText);
+  req.headers['signature-input'] = `${label}=${paramsText}`;
+  req.headers.signature = `${label}=:${signBytes(key, base).toString('base64')}:`;
+  return req;
+}
+const post = (links, o = {}) => request(links, { method: 'POST', ...o });
+
+const menu = (entries, { signer = menuKey, iss = ORIGIN } = {}) =>
+  signJws(signer.privateKey, 'menu', { iss, menu: entries });
+
+function answers({ signer = issuer, over = {}, edit } = {}) {
+  return async (id, name) => {
+    const payload = { check: name, result: 'yes', nonce: 'n-1', chain: id, exp: NOW + 100, ...over };
+    const text = edit ? edit(JSON.stringify(payload)) : JSON.stringify(payload);
+    const input = `${b64u(JSON.stringify({ alg: 'EdDSA', kid: 'issuer-1' }))}.${b64u(text)}`;
+    return { token: `${input}.${b64u(signBytes(signer, input))}`, nonce: 'n-1' };
+  };
+}
+
+function config(over) {
+  const issuers = new Map([['issuer-1', issuer.publicKey]]);
+  return {
+    roots: [root.publicKey], baseFloor: {}, menuSigner: menuKey.publicKey,
+    checks: new Map([['real-person', issuers], ['line-2y', issuers]]),
+    revoked: new Set(), maxLinks: 5, now: () => NOW, answer: answers(),
+    covers: (capability, req) => capability === 'all' ||
+      (capability === 'booking:read' && req.method === 'GET') ||
+      (capability === 'booking:create' && req.method === 'POST'),
+    ...over,
+  };
+}
+
+// ---- cases -----------------------------------------------------------------
+// A case is {id, expected, build}. build() gives {requests, config, concurrent}.
+
+const cases = [];
+const add = (id, expected, build) => cases.push({ id, expected: [expected].flat(), build });
+// A reject case and its control: build(true) has the fault, build(false) has not.
+function pair(id, expected, build) {
+  add(id, expected, () => build(true));
+  add(`${id} control`, [expected].flat().map(() => 'ok'), () => build(false));
+}
+const single = (req, cfg = {}) => ({ requests: [req], config: cfg });
+
+// Appendix B.
+const checked = (...names) => ({ actionClass: 'x', checks: names });
+pair('V4', '5:check removed', (bad) => single(request(chain([
+  { floor: checked('real-person', 'line-2y') },
+  { to: B, floor: bad ? checked('real-person') : checked('real-person', 'line-2y') },
+]), { key: B })));
+pair('V6', '5:scope wider', (bad) => single(request(chain([
+  { scope: ['booking:read'] },
+  { to: B, scope: bad ? ['booking:read', 'booking:create'] : ['booking:read'] },
+  { to: C, scope: ['booking:read'] },
+]), { key: C })));
+pair('V9', '9:class', (bad) => single(post(one({ floor: { actionClass: 'r' } }), { path: '/check' }),
+  { menu: menu({ 'POST /check': 'r' }, { iss: bad ? 'https://attacker.example.com' : ORIGIN }) }));
+pair('V11', ['ok', 'ok', '11:count', '11:count'], (bad) => {
+  const links = one({ floor: { actionClass: 'x', xBudget: bad ? 2 : 4 } });
+  const requests = [post(links), post(links), post(links), post(links)];
+  requests[3].headers['chain-id'] = 'an-identifier-the-sender-chose';
+  return { requests };
+});
+pair('V12', ['11:count', 'ok', 'ok', 'ok', 'ok'], (bad) => {
+  const links = one({ floor: { actionClass: 'x', xBudget: bad ? 4 : 5 } });
+  return { requests: [1, 2, 3, 4, 5].map(() => post(links)), concurrent: true };
+});
+pair('V13', '3:request signature', (bad) => single(request(one(), { key: bad ? B : A })));
+pair('V14', '8:answer chain', (bad) => single(request(one({ floor: checked('real-person') })),
+  bad ? { answer: answers({ over: { chain: chainId(one()) } }) } : {}));
+pair('V15', ['ok', '9:class'], (bad) => {
+  const links = one({ floor: bad ? {} : { actionClass: 'w' } });
+  return { requests: [request(links), request(links, { method: 'PUT' })] };
+});
+pair('V16', '3:request signature', (bad) => {
+  const req = request(one());
+  if (bad) req.method = 'DELETE';
+  return single(req);
+});
+pair('V16b', '3:not covered: @method', (bad) =>
+  single(request(one(), { method: 'DELETE', omit: bad ? ['@method'] : [] })));
+pair('V17', '2:parent digest', (bad) => {
+  const [first, child] = chain([{ floor: { actionClass: 'r' } }, { to: B, floor: { actionClass: 'r' } }]);
+  const [second] = one();
+  return single(request([bad ? second : first, child], { key: B }));
+});
+
+// The request and the chain.
+pair('chain too long', '1:chain too long', (bad) =>
+  single(request(chain([{}, { to: B }, { to: C }]), { key: C }), { maxLinks: bad ? 2 : 3 }));
+pair('root not trusted', '2:root signature', (bad) =>
+  single(request(chain([{ to: stranger }], stranger), { key: stranger }),
+    { roots: bad ? [root.publicKey] : [root.publicKey, stranger.publicKey] }));
+pair('ECDSA root, high s', '2:high s', (bad) =>
+  single(request(chain([{ half: bad ? 'high' : 'low' }], ecRoot)), { roots: [ecRoot.publicKey] }));
+pair('link signed by wrong key', '2:link signature', (bad) =>
+  single(request(chain([{}, { to: B, by: bad ? stranger : A }]), { key: B })));
+pair('request signature expired', '3:signature expired', (bad) =>
+  single(request(one(), { expires: bad ? NOW - 1 : NOW + 60 })));
+pair('content changed', '3:content digest', (bad) => {
+  const req = post(one(), { body: 'pay 1' });
+  if (bad) req.body = Buffer.from('pay 9');
+  return single(req);
+});
+pair('content removed', '3:content digest', (bad) => {
+  const req = post(one(), { body: 'pay 1' });
+  if (bad) delete req.body;
+  return single(req);
+});
+for (const name of ['agent-delegation', '@target-uri', 'content-digest']) {
+  pair(`${name} not covered`, `3:not covered: ${name}`, (bad) =>
+    single(post(one(), { body: 'pay 1', omit: bad ? [name] : [] })));
+}
+pair('wrong tag', '3:tag', (bad) => single(request(one(), { tag: bad ? 'other' : 'agent-delegation' })));
+pair('link expired', '4:link expired', (bad) => single(request(one({ exp: bad ? NOW - 1 : NOW + 3600 }))));
+const two = (first, second) => single(request(chain([first, { to: B, ...second }]), { key: B }));
+pair('child expires later', '5:expiry later', (bad) => two({ exp: NOW + 100 }, { exp: bad ? NOW + 200 : NOW + 100 }));
+pair('child class higher', '5:class higher', (bad) =>
+  two({ floor: { actionClass: 'w' } }, { floor: { actionClass: bad ? 'x' : 'w' } }));
+pair('child count higher', '5:count higher', (bad) =>
+  two({ floor: { actionClass: 'x', xBudget: 1 } }, { floor: { actionClass: 'x', xBudget: bad ? 2 : 1 } }));
+pair('child leaves out count', '5:count left out', (bad) =>
+  two({ floor: { actionClass: 'x', xBudget: 1 } }, { floor: { actionClass: 'x', ...(bad ? {} : { xBudget: 1 }) } }));
+pair('unknown floor member', '6:floor member', (bad) =>
+  single(request(one({ floor: { actionClass: 'x', ...(bad ? { maxValue: 5 } : {}) } }))));
+pair('unknown check', '6:unknown check', (bad) =>
+  single(request(one({ floor: checked(bad ? 'never-heard-of' : 'real-person') }))));
+pair('base floor tighter: class', '9:class', (bad) =>
+  single(post(one()), { baseFloor: bad ? { actionClass: 'r' } : {} }));
+pair('base floor tighter: count', ['ok', '11:count'], (bad) => {
+  const links = one({ floor: { actionClass: 'x', xBudget: 5 } });
+  return { requests: [post(links), post(links)], config: { baseFloor: { xBudget: bad ? 1 : 2 } } };
+});
+pair('base floor tighter: check', '8:answer result no', (bad) => single(request(one()),
+  { baseFloor: { checks: ['real-person'] }, answer: answers({ over: { result: bad ? 'no' : 'yes' } }) }));
+pair('chain revoked', '7:revoked', (bad) => {
+  const links = one();
+  return single(request(links), { revoked: new Set(bad ? [chainId(links)] : []) });
+});
+
+// The signed answer.
+const answerCase = (id, expected, options) => pair(id, expected, (bad) =>
+  single(request(one({ floor: checked('real-person') })), { answer: answers(bad ? options : {}) }));
+answerCase('answer: untrusted issuer', '8:answer signature', { signer: stranger });
+answerCase('answer: wrong nonce', '8:answer nonce', { over: { nonce: 'n-2' } });
+answerCase('answer: expired', '8:answer expired', { over: { exp: NOW - 1 } });
+answerCase('answer: no expiry', '8:answer expired', { over: { exp: undefined } });
+answerCase('answer: no', '8:answer result no', { over: { result: 'no' } });
+answerCase('answer: refused', '8:answer result refused', { over: { result: 'refused' } });
+answerCase('answer: other check name', '8:answer check name', { over: { check: 'line-2y' } });
+answerCase('answer: same key twice', '8:answer signature',
+  { edit: (t) => t.replace('"result":"yes"', '"result":"no","result":"yes"') });
+
+// Class, replay, scope, count.
+pair('class above limit', '9:class', (bad) => single(post(one({ floor: { actionClass: bad ? 'r' : 'x' } }))));
+const replay = (id, method) => pair(id, ['ok', '9:nonce seen'], (bad) => {
+  const links = one();
+  return { requests: [request(links, { method, nonce: 'same' }),
+    request(links, { method, nonce: bad ? 'same' : 'fresh' })] };
+});
+replay('nonce repeated on x', 'POST');
+replay('nonce repeated on r', 'GET');
+pair('scope does not cover', '10:scope', (bad) =>
+  single(post(one({ scope: bad ? ['booking:read'] : ['booking:create'] }))));
+pair('siblings share the count', ['ok', '11:count'], (bad) => {
+  const floor = { actionClass: 'x', xBudget: bad ? 1 : 2 };
+  const [top] = one({ floor });
+  const child = (to) => post([top, link(A, top, { to, floor })], { key: to });
+  return { requests: [child(B), child(C)] };
+});
+
+// The menu and the method.
+const menuCase = (id, path, badMenu, goodMenu) => pair(id, '9:class', (bad) =>
+  single(post(one({ floor: { actionClass: 'r' } }), { path: bad ? path[0] : path[1] }),
+    { menu: bad ? badMenu : goodMenu }));
+const checkMenu = menu({ 'POST /check': 'r' });
+menuCase('menu: untrusted signer', ['/check', '/check'],
+  menu({ 'POST /check': 'r' }, { signer: stranger }), checkMenu);
+menuCase('menu: tie', ['/a/b/c', '/a/b/c'],
+  menu({ 'POST /a/{y}/c': 'r', 'POST /a/b/{z}': 'r' }), menu({ 'POST /a/{y}/c': 'r' }));
+menuCase('menu: most literal wins', ['/a/b', '/a/b'],
+  menu({ 'POST /a/b': 'x', 'POST /a/{id}': 'r' }), menu({ 'POST /a/b': 'r', 'POST /a/{id}': 'x' }));
+menuCase('menu: method must match', ['/check', '/check'], menu({ 'GET /check': 'r' }), checkMenu);
+menuCase('menu: segment count', ['/a/b', '/a/b'], menu({ 'POST /a': 'r' }), menu({ 'POST /a/b': 'r' }));
+menuCase('menu: empty segment', ['/a/', '/a/1'], menu({ 'POST /a/{id}': 'r' }), menu({ 'POST /a/{id}': 'r' }));
+add('menu: value that is not r, w, x', 'ok', () =>
+  single(request(one({ floor: { actionClass: 'r' } })), { menu: menu({ 'GET /items': 'z' }) }));
+add('method: QUERY is r', 'ok', () => single(request(one({ floor: {} }), { method: 'QUERY' })));
+pair('method: unknown is x', '9:class', (bad) =>
+  single(request(one({ floor: { actionClass: bad ? 'w' : 'x' } }), { method: 'FROB' })));
+
+// Link and signature form: the choices of this PoC.
+const form = (id, expected, spec) => pair(id, expected, (bad) => single(request(one(bad ? spec : {}))));
+form('link: key twice', '1:link json not canonical', { edit: (t) => t.replace('"exp":', '"exp":1,"exp":') });
+form('link: unknown member', '1:link member', { extra: { name: 'Alice' } });
+form('link: exp not an integer', '1:link types', { exp: String(NOW + 3600) });
+form('link: count not an integer', '1:floor types', { floor: { actionClass: 'x', xBudget: 1.5 } });
+form('root has a parent', '2:root has parent', { extra: { parent: 'abc' } });
+const changedLink = (id, expected, change) => pair(id, expected, (bad) => {
+  const [l] = one();
+  return single(request([bad ? change(l.toString()) : l]));
+});
+// The last base64url character of 64 bytes has four unused bits: same bytes, other text.
+changedLink('link: encoding not canonical', '1:link encoding', (text) =>
+  Buffer.from(text.slice(0, -1) + String.fromCharCode(text.charCodeAt(text.length - 1) + 1)));
+changedLink('link: three parts', '1:link form', (text) => Buffer.from(`${text}.AAAA`));
+const changedHeader = (id, expected, change) => pair(id, expected, (bad) => {
+  const req = request(one());
+  if (bad) change(req.headers);
+  return single(req);
+});
+changedHeader('field: not a byte sequence', '1:field form', (h) => {
+  // No new signature is needed: the chain is read before the request signature.
+  h['agent-delegation'] = `x${h['agent-delegation'].slice(1)}`;
+});
+changedHeader('two signature labels', '3:signature fields', (h) => {
+  h['signature-input'] += ', sig2=()';
+  h.signature += ', sig2=:AAAA:';
+});
+changedHeader('signature labels differ', '3:signature fields', (h) => {
+  h.signature = h.signature.replace('sig1=', 'sig2=');
+});
+pair('alg does not match key', '3:alg', (bad) =>
+  single(request(one(), { alg: bad ? 'ecdsa-p256-sha256' : 'ed25519' })));
+pair('no nonce parameter', '3:signature parameters', (bad) =>
+  single(request(one(), { drop: bad ? 'nonce' : undefined })));
+pair('component twice', '3:component twice', (bad) => single(request(one(), { add: bad ? ['@method'] : [] })));
+pair('unknown component', '3:request signature', (bad) => single(request(one(), { add: bad ? ['@query'] : [] })));
+
+// Wire garbage: every one is a rejection, none is an exception.
+pair('garbage input', ['1:no chain', '1:field form', '1:link form', '1:link json', '1:link key',
+  '3:url', '3:signature fields'], (bad) => {
+  const chainOf = (text) => [Buffer.from(text)];
+  const changes = [
+    (r) => { delete r.headers['agent-delegation']; },
+    (r) => { r.headers['agent-delegation'] = 'hello'; },
+    (r) => { r.headers['agent-delegation'] = field(chainOf('no-dot')); },
+    (r) => { r.headers['agent-delegation'] = field(chainOf(`${b64u('null')}.AAAA`)); },
+    (r) => { r.headers['agent-delegation'] = field(one({ extra: { key: { kty: 'no' } } })); },
+    (r) => { r.url = 'not a url'; },
+    (r) => { delete r.headers['signature-input']; },
+  ];
+  return { requests: changes.map((change) => {
+    const req = request(one());
+    if (bad) change(req);
+    return req;
+  }) };
+});
+
+// RFC 9421 Appendix B.1.4 (key) and B.2.6 (example), copied from the RFC text.
+async function rfcExample(V) {
+  const publicKey = createPublicKey('-----BEGIN PUBLIC KEY-----\n' +
+    'MCowBQYDK2VwAyEAJrQLj5P/89iXES9+vFgrIy29clF9CC/oPPsw3c5D0bs=\n-----END PUBLIC KEY-----\n');
+  const privateKey = createPrivateKey('-----BEGIN PRIVATE KEY-----\n' +
+    'MC4CAQAwBQYDK2VwBCIEIJ+DYvh6SEqVTm50DFtMDoQikTmiCqirVv9mWG9qfSnF\n-----END PRIVATE KEY-----\n');
+  const rfcSignature = 'wqcAqbmYJ2ji2glfAMaRy4gruYYnx2nEFN2HN6jrnDnQCK1' +
+    'u02Gb04v9EDgwUPiu4A0w6vuQv5lIp5WPpBKRCw==';
+  const req = {
+    method: 'POST', url: 'https://example.com/foo?param=Value&Pet=dog',
+    headers: { date: 'Tue, 20 Apr 2021 02:07:55 GMT', 'content-type': 'application/json', 'content-length': '18' },
+  };
+  const base = V.signatureBase(req, ['date', '@method', '@path', '@authority', 'content-type', 'content-length'],
+    '("date" "@method" "@path" "@authority" "content-type" "content-length")' +
+    ';created=1618884473;keyid="test-key-ed25519"');
+  const ok = base !== null &&
+    cryptoVerify(null, Buffer.from(base), publicKey, Buffer.from(rfcSignature, 'base64')) &&
+    sign(null, Buffer.from(base), privateKey).toString('base64') === rfcSignature;
+  return ok ? 'ok' : '0:base differs';
+}
+
+// ---- running ---------------------------------------------------------------
+
+async function runCase(V, { build }, responses) {
+  const { requests, config: over, concurrent } = build();
+  const cfg = config(over);
+  const state = V.makeState();
+  const send = async (req) => {
+    let why = 'no reason logged';
+    const response = await V.verify(req, { ...cfg, log: (step, reason) => { why = `${step}:${reason}`; } }, state);
+    if (!response.ok) responses.push(response);
+    return response.ok ? 'ok' : why;
+  };
+  if (concurrent) return (await Promise.all(requests.map(send))).sort();
+  const got = [];
+  for (const req of requests) got.push(await send(req));
+  return got;
+}
+
+async function runAll(V) {
+  const responses = [];
+  const results = [];
+  for (const c of cases) results.push({ id: c.id, expected: c.expected, got: await runCase(V, c, responses) });
+  results.push({ id: 'RFC 9421 B.2.6', expected: ['ok'], got: [await rfcExample(V)] });
+  const same = responses.every((r) => r === responses[0]) && JSON.stringify(responses[0]) === '{"ok":false}';
+  results.push({ id: 'rejections identical', expected: ['ok'], got: [same ? 'ok' : '0:rejections differ'] });
+  return results;
+}
+
+// ---- mutants ---------------------------------------------------------------
+// [id, cases that MUST fail, [from, to], ...]. off() turns one need() into a
+// no-op that still evaluates its arguments.
+
+const off = (from) => [from, from.replace('need(', 'void (')];
+const mutants = [
+  // Appendix B: the replacement is the mistake the row names.
+  ['V4 removed check is inherited', ['V4'],
+    off("need((p.floor.checks ?? []).every("),
+    ["...(last.floor.checks ?? [])]", "...links.flatMap((l) => l.floor.checks ?? [])]"]],
+  ['V6 only the last pair', ['V6'],
+    ['for (let child = 1; child', 'for (let child = Math.max(1, links.length - 1); child']],
+  ['V9 iss not compared', ['V9'], [' || menu.payload.iss !== url.origin', '']],
+  ['V11 chain id from request', ['V11'],
+    ['const chain = sha256(root.signature);', "const chain = header(request, 'chain-id') ?? sha256(root.signature);"]],
+  ['V12 count in two steps', ['V12'], [`      if (used >= limit) return false;
+      counts.set(name, used + 1);
+      return true;`, `      return Promise.resolve().then(() => {
+        if (used >= limit) return false;
+        counts.set(name, used + 1);
+        return true;
+      });`]],
+  ['V13 any key the sender names', ['V13'], ['signatureOk(key, Buffer.from(base), signature)',
+    "signatureOk(createPublicKey({ key: JSON.parse(Buffer.from(params.get('keyid'), 'base64url')), format: 'jwk' }), Buffer.from(base), signature)"]],
+  ['V14 answer chain not compared', ['V14'], off('need(a.chain === chain')],
+  ['V15 no class means no limit', ['V15'], ["floor.actionClass ?? 'r'", "floor.actionClass ?? 'x'"]],
+  ['V16/V16b method need not be covered', ['V16b'], ["    '@method',\n", '']],
+  ['V17 parent digest not checked', ['V17'], off('need(links[i].parent ===')],
+
+  ['1 no maximum length', ['chain too long'], off('need(members.length')],
+  ['1 field form', ['field: not a byte sequence'], ['/^:[A-Za-z0-9+/=]*:$/.test(member) && ', '']],
+  ['1 any encoding', ['link: encoding not canonical'], ['bytes.toString(encoding) === text ? bytes : null', 'bytes']],
+  ['1 link form', ['link: three parts'], off('need(parts.length')],
+  ['1 canonical JSON', ['link: key twice'], off('need(JSON.stringify(link)')],
+  ['1 unknown link member', ['link: unknown member'], off('need(Object.keys(link)')],
+  ['1 link types', ['link: exp not an integer'], off('need(isStrings(link.scope)')],
+  ['1 floor types', ['link: count not an integer'], off('need(\n    (floor.actionClass')],
+  ['2 root key from the message', ['root not trusted'],
+    ['config.roots.find(', '[...config.roots, root.key].find('], off('need(rootKey')],
+  ['2 high s accepted', ['ECDSA root, high s'], off("need(algorithm(rootKey)")],
+  ['2 root with parent', ['root has a parent'], off('need(root.parent')],
+  ['2 link signature', ['link signed by wrong key'], off('need(signatureOk(links[i - 1].key')],
+  ['3 label not compared', ['signature labels differ'], [' && input[1] === sig[1]', '']],
+  ['3 extra labels ignored', ['two signature labels'],
+    ['"[^"\\\\]*"))*))$/', '"[^"\\\\]*"))*))/'], ['=]*):$/.exec', '=]*):/.exec']],
+  ['3 component twice', ['component twice'], off('need(new Set(components)')],
+  ['3 parameters not required', ['no nonce parameter'], off('need(pairs.length')],
+  ['3 tag', ['wrong tag'], off("need(params.get('tag')")],
+  ['3 expiry', ['request signature expired'], off('need(now < params')],
+  ['3 alg', ['alg does not match key'], off("need(params.get('alg')")],
+  ['3 required components not checked', ['agent-delegation not covered', '@target-uri not covered',
+    'content-digest not covered', 'V16b'], off('need(components.includes(name)')],
+  ['3 delegation need not be covered', ['agent-delegation not covered'], ["    'agent-delegation',\n", '']],
+  ['3 target need not be covered', ['@target-uri not covered'], ["    '@target-uri',\n", '']],
+  ['3 digest need not be covered', ['content-digest not covered'],
+    ["...(request.body?.length ? ['content-digest'] : []),", '']],
+  ['3 unknown component skipped', ['unknown component'],
+    ['if (value === undefined) return null;', 'if (value === undefined) continue;']],
+  ['3 request signature not verified', ['V13', 'V16'], off('need(base !== null')],
+  ['3 digest not compared', ['content changed'], off("need(header(request, 'content-digest')")],
+  ['3 digest only if content', ['content removed'],
+    ["if (components.includes('content-digest'))", 'if (request.body?.length)']],
+  ['4 link expiry', ['link expired'], off('need(links.every((link) => now')],
+  ['5 scope', ['V6'], off('need(c.scope')],
+  ['5 class', ['child class higher'], off('need(rank(c.floor)')],
+  ['5 expiry', ['child expires later'], off('need(c.exp')],
+  ['5 count left out', ['child leaves out count'], off('need(p.floor[b] === undefined || c.floor[b] !==')],
+  ['5 count higher', ['child count higher'], off('need(p.floor[b] === undefined || !(')],
+  ['5 checks', ['V4'], off("need((p.floor.checks ?? []).every(")],
+  ['6 unknown floor member', ['unknown floor member'], off('need(links.every((link) => Object')],
+  ['6 unknown check', ['unknown check'], off('need([...checks]')],
+  ['6 base class ignored', ['base floor tighter: class'], ["RANK.get(base.actionClass ?? 'x')", "RANK.get('x')"]],
+  ['6 base count ignored', ['base floor tighter: count'], ['base[`${cls}Budget`] ?? Infinity', 'Infinity']],
+  ['6 base checks ignored', ['base floor tighter: check'], ['...(base.checks ?? []), ', '']],
+  ['7 revoked mark', ['chain revoked'], off('need(!config.revoked')],
+  ['7 chain id from last link', ['siblings share the count'],
+    ['const chain = sha256(root.signature);', 'const chain = sha256(last.signature);']],
+  ['8 issuer not verified', ['answer: untrusted issuer', 'answer: same key twice'],
+    ["need(answer.ok, 8, 'answer signature');",
+      "answer.payload ??= JSON.parse(Buffer.from(token.split('.')[1], 'base64url'));"]],
+  ['8 key twice accepted', ['answer: same key twice'], ['verifyJws(token, (kid) => issuers.get(kid))',
+    "((t) => { const [h, p, s] = t.split('.'); const k = issuers.get(JSON.parse(Buffer.from(h, 'base64url')).kid); " +
+    "return { ok: cryptoVerify(null, Buffer.from(`${h}.${p}`), k, Buffer.from(s, 'base64url')), " +
+    "payload: JSON.parse(Buffer.from(p, 'base64url')) }; })(token)"]],
+  ['8 check name', ['answer: other check name'], off('need(a.check')],
+  ['8 nonce', ['answer: wrong nonce'], off("need(typeof expected")],
+  ['8 expiry', ['answer: expired', 'answer: no expiry'], off('need(Number.isSafeInteger(a.exp)')],
+  ['8 result', ['answer: no', 'answer: refused'], off("need(a.result")],
+  ['8 refused counts as yes', ['answer: refused'], ["a.result === 'yes'", "a.result !== 'no'"]],
+  ['9 class limit', ['class above limit'], off('need(RANK.get(cls)')],
+  ['9 no replay rule', ['nonce repeated on x', 'nonce repeated on r'], off('need(state.see')],
+  ['9 replay rule for x only', ['nonce repeated on r'], ['need(state.see(nonce)', "need(cls !== 'x' || state.see(nonce)"]],
+  ['9 QUERY not r', ['method: QUERY is r'], [", ['QUERY', 'r']", '']],
+  ['9 unknown method is w', ['method: unknown is x'], ["request.method) ?? 'x'", "request.method) ?? 'w'"]],
+  ['9 menu signer not checked', ['menu: untrusted signer'], ['const menu = verifyJws(config.menu, () => config.menuSigner);',
+    "const menu = { ok: !!config.menu, payload: config.menu && JSON.parse(Buffer.from(config.menu.split('.')[1], 'base64url')) };"]],
+  ['9 tie ignored', ['menu: tie'], ['best < 0 || tie ||', 'best < 0 ||']],
+  ['9 last matching key wins', ['menu: most literal wins'], ['if (literals > best) {', 'if (true) {']],
+  ['9 menu method ignored', ['menu: method must match'], ['if (method !== request.method) continue;', '']],
+  ['9 segment count ignored', ['menu: segment count'], ['if (parts.length !== segments.length) continue;', '']],
+  ['9 empty segment matches', ['menu: empty segment'], ["isParam(part) ? segments[i] !== ''", 'isParam(part) ? true']],
+  ['9 any menu value', ['menu: value that is not r, w, x'], [' || !RANK.has(found)', '']],
+  ['10 scope', ['scope does not cover'], off('need(last.scope')],
+  ['11 count ignored', ['V11', 'siblings share the count'], off('need(await state.take')],
+  ['rejections differ', ['rejections identical'], ['return REJECTED;', 'return { ok: false, detail: error.message };']],
+];
+
+// need() calls with no mutant: without them the next line throws, so there is
+// nothing to show. The case 'garbage input' covers each.
+const PARSE_GUARDS = ["'no chain'", "'link encoding'", "'link json')", "'link key'", "'field form'", "'url'"];
+
+const sourceUrl = new URL('./verifier.mjs', import.meta.url);
+const source = readFileSync(sourceUrl, 'utf8');
+
+function uncoveredNeeds() {
+  const ranges = mutants.flatMap(([, , ...edits]) => edits.map(([from]) => [source.indexOf(from), from.length]));
+  return [...source.matchAll(/(?<!function )\bneed\(/g)]
+    .map((m) => ({ start: m.index, end: source.indexOf(';\n', m.index) }))
+    .map((n) => ({ ...n, text: source.slice(n.start, n.end) }))
+    .filter(({ start, end, text }) => !PARSE_GUARDS.some((g) => text.includes(g)) &&
+      !ranges.some(([at, length]) => at < end && at + length > start))
+    .map((n) => n.text);
+}
+
+async function runMutant(dir, index, [, mustFail, ...edits]) {
+  let text = source;
+  for (const [from, to] of edits) {
+    const found = source.split(from).length - 1;
+    if (found !== 1) return { error: `snippet found ${found} times: ${from}` };
+    text = text.replace(from, () => to);
+  }
+  if (text === source) return { error: 'mutant is the same as the source' };
+  text = text.replace("'../../v4/poc/m1-jws.mjs'", `'${new URL('../../v4/poc/m1-jws.mjs', sourceUrl).href}'`);
+  const file = join(dir, `mutant-${index}.mjs`);
+  writeFileSync(file, text);
+  try {
+    const results = await runAll(await import(pathToFileURL(file).href));
+    const thrown = results.find((r) => r.got.some((g) => g.includes('exception')));
+    if (thrown) return { error: `threw in '${thrown.id}': ${thrown.got}` };
+    const wrong = results.filter((r) => r.got.join() !== r.expected.join());
+    // Appendix B says only admit or reject: mark a case the mutant fails only by
+    // its step or reason, with the same calls still admitted and rejected.
+    const admitted = (list) => list.map((v) => v === 'ok').join();
+    return {
+      failed: wrong.map((r) => (admitted(r.got) === admitted(r.expected) ? `${r.id} (reason only)` : r.id)),
+      missing: mustFail.filter((id) => !wrong.some((r) => r.id === id)),
+    };
+  } catch (error) {
+    return { error: `${error.message}` };
+  }
+}
+
+const EXPECTED_CASES = 140;
+const EXPECTED_MUTANTS = 73;
+const { check, conclude } = makeHarness({ field: 'ok', okWord: 'ADMIT' });
+
+for (const r of await runAll(real)) {
+  const wantAdmit = r.expected.every((e) => e === 'ok');
+  check(r.id, wantAdmit, { ok: r.got.every((g) => g === 'ok'), reason: r.got.join(', ') }, r.expected.join(', '));
+}
+
+console.log('\nMUTANTS (id -> cases that failed)');
+const dir = mkdtempSync(join(tmpdir(), 'verifier-mutants-'));
+let killed = 0;
+for (const [index, mutant] of mutants.entries()) {
+  const { error, failed, missing } = await runMutant(dir, index, mutant);
+  let status = 'KILLED';
+  if (error) status = `ERROR ${error}`;
+  else if (failed.length === 0) status = 'SURVIVED';
+  else if (missing.length) status = `MISSED ${missing.join(', ')}`;
+  else killed += 1;
+  console.log(`${status}  ${mutant[0]} -> ${(failed ?? []).join(' | ')}`);
+}
+rmSync(dir, { recursive: true, force: true });
+
+const uncovered = uncoveredNeeds();
+for (const text of uncovered) console.log(`NO MUTANT for: ${text}`);
+console.log(`\nMUTANTS KILLED: ${killed}/${mutants.length}`);
+check('every mutant killed, every need() has one', true, {
+  ok: killed === mutants.length && mutants.length === EXPECTED_MUTANTS && uncovered.length === 0,
+  reason: 'mutants',
+}, 'mutants');
+conclude(EXPECTED_CASES + 1);
