@@ -14,6 +14,46 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-23 — IETF -05 full text in the working copy: three security gaps of -04 closed
+
+### Decision
+
+The user approved the -05 text in rounds on 2026-12-23. Rules added to the four
+in the entry below:
+
+- **Base floor and chain:** where they differ, the tighter value applies. In
+  -04 a link looser than the published floor was rejected. An agent that calls
+  several Services cannot know every base floor.
+- **Delegate key.** Each link names the key of its Delegate; that key signs the
+  next link or the request.
+- **Chain identifier in the signed answer**, so a yes cannot move to another
+  chain. The answer stays a yes or no.
+- **One form of the L(0) signature** (ECDSA: low s only).
+- The count is the last verification step. The Agent Identifier section is
+  removed; Privacy states what Services can compare.
+- A base floor that names no actionClass adds no limit of its own.
+
+### Evidence
+
+- -04 has no statement on which key signs L(i) or the request (read, and
+  searched for "delegate" with key, sign or bind). Nor does it tie a floor
+  attestation to a chain. These two are read from the text, not run.
+- ECDSA: with node:crypto on P-256, a signature with s replaced by n-s still
+  verified and its SHA-256 differed. For Ed25519, S+L did not verify.
+- Words, abstract to end of the body and the appendices: 11,172 in -04, about
+  5,300 in -05.
+- Read on 2026-12-23: draft-asor-wimse-agent-delegation-chain-04 cites -04 and
+  binds each token to its holder's key; draft-schrock-ep-authorization-receipts-14
+  has a delegation member (scheme, ref, hash) that can hold the chain
+  identifier. CAMARA #330, PR #331, Commonalities #705 and Governance #220 are
+  all open.
+- No code tests the new rules. Implementation Status says so.
+
+### Open before submission
+
+The rest of the "grant identifier" list thread (15 of about 40 messages read);
+a whole-document read; author-tools; `/branch-review`; the document date.
+
 ## 2026-12-23 — IETF -05 opened as `ietf/v6`: simplified scope, four rule changes
 
 ### Decision
