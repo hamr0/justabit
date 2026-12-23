@@ -25,24 +25,20 @@
     <keyword>authorization</keyword>
     <abstract>
       <t>
-        This document builds on HTTP Message Signatures (RFC 9421) for
-        requests that automated agents send on behalf of people. RFC
-        9421 shows who signed a request. It does not show who the agent
-        acts for, or what the agent may do. This document defines an
-        HTTP header field, Agent-Delegation, that carries a chain of
-        delegation links. Each link can only narrow the scope, floors,
-        and expiry of the link before it, and a verifier checks every
-        link. Floors cover two things. The first is the person or
-        account behind the agent: an Attestation Issuer, such as a
-        mobile network operator or an identity-document check, answers
-        with a signed yes or no, bound to the verifier's nonce and to an
-        expiry, and never returns the value behind the answer. The
-        second is what the agent may do: each call has a class, r, w, or
-        x, read as in chmod, with an optional count per class, and a
-        signed menu gives the class of each call. A deployment can set
-        this scope for each job when the job starts. This document does
-        not define a credential format, an identity system, or
-        revocation.
+        Automated agents can act faster than a person can notice or
+        correct. This document defines an HTTP header field,
+        Agent-Delegation, that carries a chain of signed links. Each
+        link is written for one job. It says what an agent may do and
+        when the grant ends, and it can only narrow the link before it.
+        A verifier checks the chain against a floor. The action floor
+        sets which calls are allowed: r (reads), w (changes that can be
+        set back), and x (calls that cannot be undone), with an optional
+        count for each. The person floor names checks on the person or
+        organization behind the agent, answered with a signed yes or no
+        and never the data behind it. A floor can always be tightened
+        and never loosened. The document builds on HTTP Message
+        Signatures (RFC 9421). It does not define a credential format,
+        an identity system, or a revocation protocol.
       </t>
     </abstract>
   </front>
@@ -51,200 +47,66 @@
     <section anchor="introduction" numbered="true" toc="default">
       <name>Introduction</name>
       <t>
-        Automated agents now act on the web for people: they search,
-        fill in forms, and call APIs. An API Provider that receives such
-        a request has two problems. It cannot tell whether an
-        accountable person stands behind the software, so today it
-        mostly tries to detect and block automation, or it asks a person
-        to finish the last step, for example with a CAPTCHA. And it
-        cannot rely on the agent to stay within what the person asked
-        for, because a language model is probabilistic: an instruction
-        such as "only search" is a request to the model, not a limit on
-        it.
+        An automated agent can act faster than a person can notice or
+        correct. A language model can also go past what the person
+        asked: a person asks an agent to search for a flight, and the
+        agent books one that cannot be refunded. An instruction to the
+        model is a request, not a limit.
       </t>
       <t>
-        A person asks an agent to search for a red-eye flight from SFO
-        to LAX under USD 400. The agent finds the airline's API,
-        searches, and then books the only seat at that price, reasoning
-        that the fare can be cancelled within 24 hours. The airline says
-        the fare cannot be refunded: the booking was made from the
-        person's own verified account. A model-based check was in place,
-        but it is probabilistic too, and it did not stop the booking.
-        The person asked for a search, a call that changes nothing. The
-        agent made a booking, a call that spends money and cannot be
-        undone.
+        The aim of this document is to slow down unattended automation
+        where it can do harm, with an accountable person or organization
+        behind it, and to leave the rest alone. It is not to block
+        agents, and it is not to identify people.
       </t>
       <t>
-        API Providers already let a person limit what a credential may
-        do, but each provider does it in its own way. A GitHub
-        fine-grained token sets read, write, or admin on each of
-        GitHub's permissions <xref target="GITHUB-TOKENS"/>. A Cloudflare
-        API token sets Read or Edit on each of Cloudflare's permission
-        groups <xref target="CLOUDFLARE-TOKENS"/>. An AWS IAM policy
-        names each action, and AWS sorts its actions into five access
-        levels: List, Read, Write, Permissions management, and Tagging
-        <xref target="AWS-IAM"/>. The names, the levels, and the scopes
-        differ from one provider to the next. In all three, deleting
-        sits in the same level as editing: a GitHub token with write on
-        Administration can delete the repository, Cloudflare's Edit
-        includes delete, and AWS's Write covers "create, delete, or
-        modify".
+        This document defines a chain of signed links, carried in one
+        HTTP header field. A link is written for one job, says what the
+        agent may do, and expires. An agent can pass work to another
+        agent only with the same authority or less.
       </t>
       <t>
-        These controls were built for a person who sets up a credential
-        once and then uses it for a long time. Agents work differently.
-        A deployment can start a new agent for each job, and each job
-        needs its own small scope. With today's controls, each such
-        scope is a new token, role, or policy that a person creates in
-        that provider's terms and checks before use. This does not keep
-        up with automation that changes from one job to the next. The
-        easy path is to give the agent one broad credential and rely on
-        the model to stay within the task, and the flight example shows
-        that this is not a limit.
+        A floor is the least strict set of rules that applies to a
+        request. It has two parts. The action floor sets which calls are
+        allowed: r (reads), w (changes that can be set back), and x
+        (calls that cannot be undone), each with an optional count. The
+        person floor names the checks that an Attestation Issuer has to
+        answer about the person or organization behind the agent, with a
+        signed yes or no and never the data behind it. A floor starts
+        broad and can always be tightened, never loosened. The same
+        mechanism therefore fits a simple personal automation, a
+        business process, and a regulated transaction.
       </t>
       <t>
-        This document takes the other path: the scope is set for each
-        job, when the job starts, in one form that is the same for every
-        provider. For example, a person starts an agent to read their
-        Lambda functions and S3 buckets and report back. The agent gets
-        a link that allows only r and expires when the job should end.
-        If the agent tries to change or delete anything, the verifier
-        refuses the call, whatever the model decides. Nothing new is
-        created at the provider. Until API Providers verify this profile
-        themselves, the party that runs the agent holds the credential
-        and places the verifier on every path the agent can use to reach
-        the API (<xref target="action-class-verifier-placement"/>).
+        A signed menu gives the class of each call. Without a trusted
+        menu, the HTTP method decides. Until a service verifies this
+        profile itself, the party that runs the agent can place the
+        verifier in front of the service.
       </t>
       <t>
-        <xref target="RFC9421"/> lets a receiver check who signed a
-        request. It does not carry who delegated the authority, whether
-        an accountable person or account is behind it, or what the agent
-        may do. When one agent passes work to another, often at another
-        company, existing OAuth mechanisms do not, by themselves, ensure
-        that each hop only narrows what it received. A limit that the
-        model enforces on itself is not a limit: the check has to sit
-        outside the model, at a point the model cannot change (<xref
-        target="action-class-verifier-placement"/>).
+        Authentication is the default: every request that carries a
+        chain is signed <xref target="RFC9421"/>, and the verifier
+        checks that signature. Authorization is added as needed: an r
+        call can be made with or without a chain, a w call can need one
+        where the service or the owner wants it, and an x call is where
+        a chain matters most. It can start with a human act, expire
+        soon, and carry a count. A link that names no class allows only
+        r.
       </t>
       <t>
-        This document adds four things:
+        Who may be an Attestation Issuer, how a chain is traced to a
+        person, and who may ask, is for each jurisdiction. Rules on
+        agent identity, sometimes called "know your agent", are still
+        forming and are expected to mature. This document leaves room
+        for them and does not depend on them.
       </t>
-      <ul spacing="normal">
-        <li>
-          <t>
-            <strong>A chain.</strong> One HTTP header field carries a
-            chain of delegation links (<xref target="header"/>, <xref
-            target="rfc9421-profile"/>). Each link can only narrow the
-            scope, floors, and expiry of the link before it (<xref
-            target="attenuation"/>). Widening is a separate,
-            consent-visible operation outside this profile. A verifier
-            checks every link, with keys from its own trust source
-            (<xref target="verification"/>).
-          </t>
-        </li>
-        <li>
-          <t>
-            <strong>A floor on who is behind the agent.</strong> An
-            Attestation Issuer answers each floor (<xref
-            target="floors"/>) with a signed yes, a signed no, or a
-            signed refusal, bound to the verifier's nonce and to an
-            expiry, and never returns the value behind it (<xref
-            target="attestation"/>). For example, a mobile network
-            operator can attest a voice-and-data line held for at least
-            two years with no SIM swap in the last 90 days. An
-            identity-document check can attest that the holder is at
-            least 18 (<xref target="appendix-a"/>). The expiry limits
-            how long a yes can be used.
-          </t>
-        </li>
-        <li>
-          <t>
-            <strong>A floor on what the agent may do.</strong> Each call
-            has one of three classes, read as in the chmod command: r
-            reads and changes nothing; w changes something that a later
-            call can set back; x cannot be undone, for example a delete,
-            a payment, or a message sent (<xref target="action-class"/>).
-            A link sets the
-            highest class it allows and, optionally, a count per class
-            (<xref target="write-budget"/>). For example, a link written
-            "rwx" allows every class with no count. A link it delegates
-            to can be "r+1w+1x": reads with no count, one w call, and
-            one x call. It can never be more. In the flight example, a
-            link that allows only r refuses the booking, whatever the
-            model decides.
-          </t>
-        </li>
-        <li>
-          <t>
-            <strong>Who says what class a call has.</strong> The API
-            Provider signs a menu that gives each call its class (<xref
-            target="declared-menu"/>). Until it does, the party that
-            runs the agent can build its own menu, sign it, and be
-            responsible for it. Without a trusted menu, the HTTP method
-            decides, so a flight search sent as POST is x. A mechanical
-            tool can build a menu from an API description when a job
-            starts. When it is unsure, it picks the tighter class, and it
-            marks the calls it may have classed too tight. For a marked
-            call, the harness can ask a person instead of refusing;
-            allowing it is a widening, which a person must approve (<xref
-            target="attenuation"/>). One such tool, rwxmap <xref
-            target="RWXMAP"/>, with a small local classifier, rwxlite
-            <xref target="RWXLITE"/>, was scored once on 1588 calls from
-            five APIs whose providers neither had been built or trained
-            on. It gave the right class for 90.3%
-            of calls, a tighter class than needed for 7.5%, and a looser
-            class for 2.2% (<xref target="implementation-status"/>). The
-            same menu can give tool hints in MCP <xref target="MCP"/> and
-            WebMCP <xref target="WEBMCP"/> (<xref
-            target="menu-publication"/>).
-          </t>
-        </li>
-      </ul>
       <t>
-        This document does not:
+        An agent can act through many doors: a shell, files, a browser,
+        a network connection, or an API. This document covers the API
+        calls that a verifier sees, and the agents that make them. The
+        verifier refuses a call outside the floor whatever the reason
+        for it. Calls that do not reach a verifier are out of scope.
       </t>
-      <ul spacing="normal">
-        <li>
-          <t>
-            define a credential format, a signature scheme, or an agent
-            identity system. It works with related work and does not
-            replace it (<xref target="related-work"/>).
-          </t>
-        </li>
-        <li>
-          <t>
-            prove that a human is present, or that one person backs one
-            agent. A long-held line is costly to get, but it is not
-            unique. A genuine identity document limits identities to the
-            documents a holder has (<xref target="security"/>, <xref
-            target="appendix-a"/>).
-          </t>
-        </li>
-        <li>
-          <t>
-            define a unique identifier for the person. This is on
-            purpose, for privacy. A deployment that needs one site to
-            recognize a returning document can use a per-site tag, as
-            zkagent <xref target="ZKAGENT"/> does, and no other site can
-            link that tag. A deployment can also add its own limits on
-            how often one line or one document backs a chain.
-          </t>
-        </li>
-        <li>
-          <t>
-            revoke. A short expiry is the only limit on the life of a
-            link.
-          </t>
-        </li>
-        <li>
-          <t>
-            stop replay (<xref target="binding-not-replay"/>), share
-            counts across verifiers (<xref
-            target="write-budget-limits"/>), or hide queries from the
-            Attestation Issuer (<xref target="privacy"/>).
-          </t>
-        </li>
-      </ul>
     </section>
 
     <section anchor="conventions" numbered="true" toc="default">
@@ -260,54 +122,53 @@
         This document defines the following terms:
       </t>
       <dl newline="false" spacing="normal">
-        <dt>Attestation Issuer:</dt>
+        <dt>Link:</dt>
         <dd>
-          An entity that produces a signed, boolean, expiring statement
-          about whether a subject satisfies a floor condition, without
-          disclosing the value behind the answer. This document treats
-          the role abstractly: any party a deployment trusts to make
-          such a statement.
+          One signed grant: scope, floor, and expiry.
+        </dd>
+        <dt>Chain:</dt>
+        <dd>
+          The ordered links from the first grant to the agent that sends
+          the request.
         </dd>
         <dt>Delegator:</dt>
         <dd>
-          The principal that holds a delegation and grants a narrower
-          one to the next link. The first Delegator in a chain is the
-          human or organizational principal that originates it.
+          The party that grants a link. The first Delegator is a person
+          or an organization.
         </dd>
         <dt>Delegate:</dt>
         <dd>
-          The principal that receives a delegation link, whether an
-          automated agent or a sub-agent.
+          The agent or sub-agent that receives a link.
         </dd>
-        <dt>Relying Service:</dt>
+        <dt>Service:</dt>
         <dd>
-          The service that receives a request bearing a delegation chain
-          and decides whether to honor it.
+          The party that runs the API and receives the request.
         </dd>
-        <dt>API Provider:</dt>
+        <dt>Verifier:</dt>
         <dd>
-          The party that runs the API named by a request's target
-          origin. It is commonly the same operator as the Relying
-          Service, but this document does not require that; the two are
-          distinct roles.
-        </dd>
-        <dt>Scope:</dt>
-        <dd>
-          The set of capabilities a link grants, expressed as a set of
-          opaque strings. See <xref target="scope"/>.
+          The component that admits or refuses a request.
         </dd>
         <dt>Floor:</dt>
         <dd>
-          A named set of axis/value pairs a subject must satisfy before
-          a Relying Service or an intermediate Delegate will act. See
-          <xref target="floors"/>. Each pair is a constraint, and a
-          floor carries at most one per axis.
+          The least strict set of rules that applies to a request. It
+          has an action floor and a person floor.
         </dd>
-        <dt>Link:</dt>
+        <dt>Base floor:</dt>
         <dd>
-          One element of a delegation chain: a scope, a floor, an
-          expiry, and the signature that binds them to their issuer and
-          to their parent link.
+          The floor that applies before any link tightens it. The
+          Service sets it. Where the Service does not verify this
+          profile, the party that runs the verifier sets it, for its own
+          verifier only.
+        </dd>
+        <dt>Attestation Issuer:</dt>
+        <dd>
+          A party that answers a named check with a signed yes, no, or
+          refusal, bound to a nonce and an expiry. Each jurisdiction or
+          deployment decides who may be one.
+        </dd>
+        <dt>Scope:</dt>
+        <dd>
+          The set of capabilities that a link grants.
         </dd>
       </dl>
     </section>
