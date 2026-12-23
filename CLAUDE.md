@@ -237,7 +237,11 @@ ietf/v5/docs/      FROZEN record of -04, SUBMITTED and posted
 ietf/v6/docs/      WORKING copy of -05, NOT submitted: opened 2026-12-23
                    as the posted -04 with only the revision stamps
                    changed; change-plan-05.md is the approved plan
-                   (simplified scope, four rule changes); no poc/ copy
+                   (simplified scope, four rule changes)
+ietf/v6/poc/       the -05 test program: verifier.mjs and
+                   verifier-check.mjs (179 cases, 88 mutants, run by the
+                   user 2026-12-23); new code, not a copy of v4; -05
+                   cites it, with camara/v2/poc
 .claude/           local session context (gitignored — never publish)
 ```
 <!-- DEV_RULES:START -->
