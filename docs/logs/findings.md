@@ -14,6 +14,30 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-26 — Unknown outcome of order 42: one sentence accepted for -06; -06 waits for more changes
+
+**EVIDENCE**
+
+- Five OAuth WG list messages of 25 and 26 December 2026 are filed in `ietf/v6/docs/oauth-wg-unknown-outcome-thread-2026-12-26.md`: four received, one reply sent. The filed bodies match the list archive (whitespace normalised).
+- Iman Schrock tried the handoff case against Section 2.1, step 6 of `-05`. It works for the repeated order. Iman proposed text after step 6 for an unknown outcome.
+- Thomas Madaras separated three numbers: calls admitted, submissions to the supplier, and completed effects. Thomas wrote that the clarifications do not necessarily require OAuth to define transaction semantics.
+- Festus Jejelowo wrote that the lookup names the delegate and the grant that authorized the read. The broker's submission count stays at one. The verifier's x count stays internal. This agrees with Section 4.3 of `-05`: the verifier MUST NOT disclose the count.
+- A new root link gives a new chain identifier (Section 4.5). So a replacement with a new root grant has its own x count. The count of the first grant does not stop it from sending the order again. Only the broker can, by the order number.
+- The reply was sent and read back in the list archive. It says "I will consider it for -06". The decision below is firmer than the sent text.
+
+**DECISION**
+
+- The clarification goes into `-06` (user, 2026-12-26): one sentence after step 6 of Section 2.1, in the draft's own words. Text given in the reply: "If the broker answers that the outcome is not known, that alone is no reason for the agent to sign the order again."
+- Why: step 6 shows the agent that got no response signing the same order again. It does not say what an unknown outcome means. The sentence adds no rule, because Section 2.1 is non-normative.
+- `-06` is not opened now. Changes are collected until there are enough to justify a new version (user, 2026-12-26). `ietf/v7` opens then.
+- Order states stay with the service. No citation of another draft is promised.
+- List of changes for `-06`:
+  1. The sentence above: decided.
+  2. One run with xBudget 1 in Section 2.1: possible, not decided.
+  3. The fix-ledger items on `ietf/v6/poc/verifier.mjs`: wait for `ietf/v7`.
+
+---
+
 ## 2026-12-25 — Handoff trace mail filed; the user's -05 test run confirmed; three older statements corrected
 
 **EVIDENCE**
