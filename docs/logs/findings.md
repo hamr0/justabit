@@ -14,6 +14,25 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-25 — Repeated order (order 42): both replies sent; order identity stays with the service
+
+**EVIDENCE**
+
+- Three list messages filed in `ietf/v6/docs/oauth-wg-repeated-order-thread-2026-12-25.md`: two replies sent, one message received from Festus. The user confirmed "sent as is".
+- Iman asked what the order service uses to see a second request as a retry, and what it does if the quantity changes under the same order ID.
+- Festus asked for a run in Section 2.1 with xBudget set to 1.
+
+**DECISION** (what the sent replies say)
+
+- The order number in the content stays the same.
+- A changed quantity under the same number is for the service (a conflict).
+- A second request is a new x call and uses the count. So asking for the status (an r call) comes first.
+- The draft stops at admitting or refusing the call.
+- No change to -05 (posted and frozen). No added example and no citation is promised.
+- A possible item for -06, not decided: one run with xBudget 1 in Section 2.1.
+
+---
+
 ## 2026-12-25 — -05 announced on the OAuth WG list; two replies on the repeated order received
 
 **EVIDENCE**
