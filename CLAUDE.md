@@ -241,7 +241,10 @@ ietf/v6/docs/      FROZEN record of -05, SUBMITTED and posted
                    with only the revision stamps changed;
                    change-plan-05.md is the approved plan (simplified
                    scope, four rule changes); the -05 XML is
-                   byte-identical to the posted bytes
+                   byte-identical to the posted bytes;
+                   correspondence records filed after posting
+                   (OAuth WG post and two replies, 2026-12-25) sit
+                   beside it
 ietf/v6/poc/       FROZEN with -05: the -05 test program, verifier.mjs and
                    verifier-check.mjs (241 cases, 113 mutants,
                    2026-12-25); new code, not a copy of v4; -05

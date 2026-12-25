@@ -14,6 +14,21 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-25 — -05 announced on the OAuth WG list; two replies on the repeated order received
+
+**EVIDENCE**
+
+1. The -05 post went to the OAuth WG list on 2026-12-25. Its premise is authentication by default, authorization as needed. It shows the role table of Section 2.1. It asks questions to Jonghak Na, Thomas Madaras and Sai Manjunath Reddy Katha. Record: `ietf/v6/docs/oauth-wg-post-sent-2026-12-25.md`.
+2. Two replies on the repeated order were received the same day. Record: `ietf/v6/docs/oauth-wg-repeated-order-replies-received-2026-12-25.md`.
+3. Iman Schrock asks which field stays the same when a replacement agent signs order 42 again, and what the service does if the quantity changes under the same order ID. Iman points to `draft-schrock-agent-operation-continuity`.
+4. Festus answers: keep the buyer's order ID stable, return the recorded status, and answer a changed quantity with a conflict.
+
+**DECISION**
+
+None yet. The reply is open.
+
+---
+
 ## 2026-12-25 — -05 SUBMITTED and posted; posted bytes match the repo; ietf/v6 frozen
 
 **EVIDENCE**
