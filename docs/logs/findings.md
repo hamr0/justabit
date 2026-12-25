@@ -14,6 +14,419 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-25 — IETF -05: the test program checks the base floor, and long spaces are no longer slow
+
+### Evidence
+
+- The second `/branch-review` (at `93d3bff`, verdict ready) found two medium
+  gaps in `ietf/v6/poc/verifier.mjs`. The draft text was correct.
+- Base floor: its values and members were not checked. The program now uses one
+  check for the floor of a link and for the base floor. It rejects a base floor
+  that is not an object, that has an invalid value, or that has an unknown member.
+- Long spaces: the removal of spaces around each chain member took quadratic
+  time (16,000 spaces: 0.6 s of processor time) before any signature was
+  checked. One anchored match replaces it. On 29 odd inputs and 300,000 random
+  inputs, the old and the new code gave the same result (run by the worker).
+- 24 new cases and 5 new mutants. With the old program, the 12 new bad cases
+  fail and all other cases pass (229 of 241, exit 1).
+- With the new program: 241 cases, 113 of 113 mutants killed, exit 0, run by
+  the main session. The 29 independent mutants all fail a named case (run by
+  the worker).
+
+### Decision
+
+- The user chose to correct the program before the submission of -05, and not
+  after it. Section 10 of the draft has the new numbers. No rule changed.
+- Open: the narrowing check compares lists of checks and of capabilities in
+  quadratic time. It runs after the signatures. Two links with a 16 KiB list
+  took about 9 ms, so it stays as it is.
+
+## 2026-12-25 — IETF -05: the test program does not check the base floor; one claim corrected
+
+### Evidence
+
+- Second `/branch-review`, at `93d3bff`. `verifier.mjs` checks the values of the
+  floor in each link, but not the values of the base floor.
+- Reproduced on a copy of the program: a base floor with `xBudget: "one"`,
+  `xBudget: NaN`, a misspelled member (`xbudget`) or an unknown member admits
+  three x calls in a row.
+- So "The program already did all three", in the entry below, is right for the
+  floor of a link and not right for the base floor.
+- This review changes no draft text and no code. The gap is open.
+
+## 2026-12-25 — IETF -05: branch review ready; six text changes; 38 new test cases and 20 new mutants
+
+### Evidence
+
+- `/branch-review` at `b475456` (level medium): ready, no Critical or High
+  finding. All suites exit 0; no real secret in the history of all branches.
+- The verifier code was correct, but 20 of the reviewer's 29 own mutants passed
+  the 179 cases. Examples: the narrower class of a child link ignored; one count
+  for all classes. The main session reproduced the result.
+- After the new tests: 217 cases, 108 of 108 mutants killed, exit 0, run by the
+  main session on 2026-12-25. `verifier.mjs` is not changed. Not yet run by the
+  user at these counts.
+- One new mutant ("expiry of the last link only") changes only the reason of the
+  rejection, because step 5 already keeps the expiry of a child at or before that
+  of its parent.
+- Reproduced: with a menu that says `POST /reports/{id}` is r, the path
+  `/reports/..%2Fpayments` is admitted as r.
+
+### Decision
+
+The user approved the new tests and these changes to the draft:
+
+- Section 11, "Menus": a segment such as "..%2Fpayments" gets the class of the
+  menu parameter. A Service that decodes %2F should reject such a path. This is a
+  stated limit, not a new rule, because some APIs need %2F.
+- Section 8, step 9: names the exact path rule of Section 5.2.
+- Section 3.2: a signature that lacks a required parameter is rejected.
+- Section 3.4: a link with a missing or invalid expiry has expired. Section 4.1:
+  a floor with an invalid value is rejected. The program already did all three.
+- Section 2: the verifier is a role, not a component.
+- Appendix C: the menu algorithm is named Ed25519, not EdDSA.
+- Steps 3 and 6 name the new rules. This goes beyond the approved text, and the
+  user was told.
+
+Not changed: "accredited CAs" in Korea (Appendix A). Korea ended its old
+accredited system in December 2020; Jonghak Na can confirm the term in the review
+of -05. Left in the fix ledger: the verifier does not use the last value of a
+repeated signature label, as RFC 9651 says; this gives no new authority.
+
+## 2026-12-25 — IETF -05: example with the roles added; the nonce does not stop a repeated order; third full read
+
+### Decision
+
+- The user approved a new Section 2.1, "An Example": a table that shows who has
+  each role when an agent buys shares through a broker, and the steps of one
+  order. Reason: the roles and the two nonces were clear only when they were
+  explained with a real case. The other section numbers do not change.
+- Section 11, "Replay", now states a limit: the nonce stops a copy of a signed
+  request, not a second request for the same action. The Service has to recognize
+  a repeated action. No new rule.
+- The full read after this change gave two small corrections. Section 2: an
+  answer is also bound to a chain, as Section 6.1 already requires. Appendix A:
+  the check of a CA is about the person who holds the certificate. The old text
+  said that it "shows who holds the certificate", but a yes does not show who.
+- Two sentences in Section 2.1 go beyond the text that the user approved: the
+  customer's key is one that the verifier trusts, and no Attestation Issuer gives
+  this answer today.
+
+### Evidence
+
+- Thomas Madaras's mail and the user's reply:
+  `ietf/v5/docs/oauth-wg-madaras-repeated-order-thread-2026-12-25.md`.
+  CORRECTED there: the user's earlier mail of the same day said that a hash of
+  the signed request "identifies one order"; it identifies one signed request.
+- The example was run through the unchanged `ietf/v6/poc/verifier.mjs` with a
+  script outside the repo, exit 0: first order admitted, copy rejected (nonce
+  seen), same order signed again admitted, third signing rejected (count), issuer
+  asked once. Controls: a signed no is rejected, and a link that allows only r is
+  rejected.
+- xmllint exit 0; no dangling, duplicate or uncited reference (exit 0). The test
+  program is not changed and was not run again.
+
+## 2026-12-25 — IETF: who signs the evidence of an order; reply sent; -05 dated 25 December, no rule changed
+
+### Evidence
+
+- Four list messages: `ietf/v5/docs/oauth-wg-evidence-signers-thread-2026-12-25.md`.
+  Jonghak Na and Thomas Madaras agree that each party signs what it did or saw,
+  and that all statements refer to the same signed order request.
+- The user's reply is in the list archive and matches the approved text:
+  https://mailarchive.ietf.org/arch/msg/oauth/yRjr1nT2kIwfDA7oXMuynedZQT8/
+- The reply of 2026-12-23 to Jonghak
+  (`ietf/v5/docs/oauth-wg-jonghak-agent-signature-reply-sent-2026-12-23.md`) was
+  not found in the list archive on 2026-12-24 and 2026-12-25. The user says that
+  it was sent. The new reply says the same on the list.
+- Checked on 2026-12-25: every cited Internet-Draft is at its latest revision,
+  and the three CAMARA issues in Appendix A are open.
+
+### Decision
+
+- No rule in -05 changes. Section 3.2 already requires the agent to sign every
+  request that carries a chain; execution, settlement and partial fills belong in
+  the receipt format or in the use case.
+- The user will submit -05 on 2026-12-25. The date of the draft is 25 December
+  2026, and the CAMARA status in Appendix A has the same date.
+
+## 2026-12-23 — IETF: Thomas Madaras agrees with the evidence split; no reply now; no change to -05
+
+### Evidence
+
+- Received text: `ietf/v5/docs/oauth-wg-madaras-evidence-received-2026-12-23.md`.
+- It agrees that the customer's signature, the broker's signature and the
+  timestamp each prove a different thing. It adds that to admit an order is not
+  to execute or settle it. It asks no question.
+- -05 already fits this: the verifier only admits or refuses a call (Section 2),
+  and a counted call stays counted if it fails or its result is not known
+  (Section 4.3).
+
+### Decision
+
+- The user approved: no reply now, and no change to -05.
+- The mail calls this a point of alignment between the delegation and receipt
+  specifications, and names GNA and PRE-RCT. The decision of 2026-12-22 stands:
+  no promise to cite them. Evidence of settlement belongs in the receipt format.
+
+## 2026-12-23 — IETF: Jonghak Na on the agent's signature for x calls; reply sent; no change to -05
+
+### Evidence
+
+- Received and sent texts: `ietf/v5/docs/oauth-wg-jonghak-agent-signature-received-2026-12-23.md`
+  and `ietf/v5/docs/oauth-wg-jonghak-agent-signature-reply-sent-2026-12-23.md`.
+  The user confirmed "sent as is" and did not paste the sent text back.
+- Jonghak asked if the agent's signature is a requirement for x calls or is left
+  to the use case. -05 Section 3.2 already requires it on every request that
+  carries a chain.
+- author-tools, reported by the user on 2026-12-23 for the draft at `498f4d0`:
+  "Expected a valid submissionType (stream) setting, one of IETF, IAB, IRTF,
+  independent, editorial, but found None. Will use 'IETF'" at line 2. This is the
+  known warning; `submissionType` stays absent by the 2026-09-20 decision. The
+  idnits summary and the page count were not pasted, so this is not a clean
+  idnits record.
+
+### Decision
+
+- The reply states the existing rule: authentication is the default, and
+  authorization and evidence are for the use case. The hash of the signed request
+  belongs in the receipt format, so the draft does not change.
+- Promised in the reply: tell Jonghak when -05 is posted. Jonghak offered to
+  review the accredited CA and QTSP text.
+
+## 2026-12-23 — IETF -05: second whole-document read; six corrections
+
+### Decision
+
+The user approved six corrections after a second read of the whole draft:
+
+- Section 9: the counts do not follow the "max" constraint of
+  draft-asor-wimse-agent-delegation-chain. The comparison of actionClass follows
+  its rank constraint; its limits on a count apply per token or per subtree.
+  RETRACTED: the earlier sentence, which said that the counts follow "max".
+- Section 11: new item. An agent can leave out its chain, so the limits of a
+  chain hold only for the classes of call that need one.
+- Section 5.2: new MUST. If the class of an operation depends on its query or
+  content, the menu gives the highest class it can have. Appendix C lists it.
+- Section 4.4: a signed yes shows that the person or organization passed the
+  check, not who they are.
+- Section 5.3: the match with MCP is not exact. There, destructiveHint false
+  means only additive updates, and w can also replace a value.
+- Section 8: steps 1 and 8 now name the rules on repeated keys and on unknown
+  answer members, which Sections 3.1 and 6.1 already had.
+
+### Evidence
+
+- draft-asor-wimse-agent-delegation-chain-04, Section 4.2, fetched today: a
+  per-action "max" on a count of calls "bounds nothing"; a count is bounded with
+  "max_lifetime" or "max_subtree".
+- MCP schema 2026-07-28, fetched today: destructiveHint false is "the tool
+  performs only additive updates".
+- The verifier in `ietf/v6/poc` finds the class from the method and the path
+  only, so it cannot separate operations that share one path.
+- The cited Internet-Drafts are at their latest revisions in the Datatracker.
+- xmllint exit 0; no dangling, duplicate or uncited reference (exit 0). The test
+  program is not changed and was not run again.
+
+### Open before submission
+
+author-tools (the user); `/branch-review`; push and merge, so that the link to
+the test program works.
+
+## 2026-12-23 — IETF -05: grant identifier thread read in full; five changes; whole-document read
+
+### Decision
+
+The user approved five changes after the OAuth list thread "Grant identifier
+for delegated grants":
+
+- Section 4.5: a new grant MUST have a root link that differs from every earlier
+  one, also when its terms are the same.
+- Section 4.5: a link is never changed in place, so new terms for the first
+  grant give a new chain identifier.
+- Section 4.5, honest limit: the revoked mark stops the whole chain and cannot
+  stop one child link alone.
+- Section 9: cites draft-ietf-oauth-actor-profile-00, now a working group
+  document. It names the actors; this draft limits what the agent can do.
+- Section 9: cites draft-jejelowo-oauth-delegated-grant-chains-03.
+
+The whole-document read found three places where the text did not match an
+approved rule. Step 2 now points to the one accepted form of the root signature,
+step 9 to the path rule, and Appendix C says "counted call". Date set to
+23 December 2026; it has to match the day of submission.
+
+### Evidence
+
+- The thread has 32 messages (2026-12-18 to 2026-12-23 01:56 UTC), read in full
+  in the archive. Earlier entries say "about 40"; that number was an estimate.
+  Not read: the review texts attached to three messages.
+- The thread agrees that a grant identifier gives no authority, that a new grant
+  gets a new identifier even on the same terms, and that an identifier does not
+  show which terms were approved.
+- Arjun Garg will write a short companion draft and show it on the list first.
+- xmllint exit 0; no dangling, duplicate or uncited reference (exit 0). The test
+  program is not changed.
+
+### Open before submission
+
+author-tools (the user); `/branch-review`; push and merge, so that the link to
+the test program works.
+
+## 2026-12-23 — IETF -05 test program built; seven gaps in the text closed
+
+### Decision
+
+The user approved all the corrections that the test program found, and two
+references to the program in the draft (Section 10 and Appendix B). The program
+is cited and not attached, and it is not required for conformance. Rules added:
+
+- Step 2 compares the parent digest. The text said that a signature covers it,
+  and no step compared it.
+- The nonce is checked and recorded in one step.
+- Step 8 compares the name of the check.
+- A covered Content-Digest is always compared, also when no content arrived.
+- A tie in a menu gives the highest class of the tied keys.
+- A repeated key makes a link or an answer rejected and a menu untrusted.
+- A path with a dot segment or a percent-encoded unreserved character is
+  rejected.
+
+Clearer wording: a separate chain needs a new Delegate key; a call with no limit
+is not counted; exactly one signature has the tag; the menu algorithm is Ed25519
+(RFC 9864); V4 and V16 corrected; V18 and V19 added. Section 11 warns that a
+Service can accept one operation under two paths.
+
+`%2F` is not forbidden, because some APIs need it in a path.
+
+### Evidence
+
+- `node ietf/v6/poc/verifier-check.mjs`: RESULT 180/180 (179 cases and one
+  summary line), 88 of 88 mutants killed, exit 0. The user ran it on 2026-12-23
+  at these counts and pasted the output. The first version (ad6d7dd, 141/141,
+  73/73) was also run by the user.
+- Each reject case has a control that is admitted. Each Appendix B vector has a
+  mutant with its named mistake, and that mutant changes admit or reject.
+- V16 as first written did not find its mistake: a verifier that does not
+  require the method to be covered also rejected it, because the signature did
+  not verify.
+- With a nonce check in two steps, two copies of one x call at the same time
+  were both admitted.
+- The signature base gives the signature of the example in RFC 9421, Appendix
+  B.2.6.
+
+### Not tested
+
+A real server or Attestation Issuer; more than one process or a shared store;
+the maximum time between created and expires; how answers are fetched; a second
+signature in a form that the strict parser does not have (the program rejects
+the request, the draft does not ask for this). No external review.
+
+## 2026-12-23 — IETF -05 correction set: links tied to the parent, request signature covers the call
+
+### Decision
+
+The user approved the correction set on 2026-12-23. An end-to-end read of the
+-05 text, done as an implementer would read the verification steps, found it.
+Four rules added:
+
+- **A link is tied to its parent.** The signature of a link covers its scope,
+  floor, expiry and Delegate key and, after the root, the SHA-256 digest of the
+  parent link as sent. Without this, a link could be moved under another parent
+  that names the same key.
+- **The request signature covers the call:** the Agent-Delegation field, the
+  method, the target and, if there is content, the Content-Digest field
+  (RFC 9530). The class of a call depends on its method, so a signature that
+  leaves the method out could be used again for a call of a higher class.
+- **A repeated nonce on an x call is rejected** (MUST; SHOULD for r and w). This
+  holds at one verifier only, and the text says so.
+- **Links with the same root share one count** of admitted calls. A Delegator
+  that wants separate counts starts separate chains.
+
+Smaller corrections: a simpler definition of "floor"; the scope check is its own
+step; "trust source" and "harness" are defined; a refusal is a third result of a
+signed answer; Security warns that some PUT and PATCH calls are really x; vectors
+V16 and V17 added.
+
+### Evidence
+
+- The four gaps are read from the text, not run. No code tests the new rules at
+  the time of this entry.
+- The corrected XML is well formed (xmllint exit 0) and has no dangling
+  reference, duplicate anchor or uncited reference (exit 0). It has 5,762 words,
+  against 11,172 in -04, counted the same way.
+
+## 2026-12-23 — IETF -05 full text in the working copy: three security gaps of -04 closed
+
+### Decision
+
+The user approved the -05 text in rounds on 2026-12-23. Rules added to the four
+in the entry below:
+
+- **Base floor and chain:** where they differ, the tighter value applies. In
+  -04 a link looser than the published floor was rejected. An agent that calls
+  several Services cannot know every base floor.
+- **Delegate key.** Each link names the key of its Delegate; that key signs the
+  next link or the request.
+- **Chain identifier in the signed answer**, so a yes cannot move to another
+  chain. The answer stays a yes or no.
+- **One form of the L(0) signature** (ECDSA: low s only).
+- The count is the last verification step. The Agent Identifier section is
+  removed; Privacy states what Services can compare.
+- A base floor that names no actionClass adds no limit of its own.
+
+### Evidence
+
+- -04 has no statement on which key signs L(i) or the request (read, and
+  searched for "delegate" with key, sign or bind). Nor does it tie a floor
+  attestation to a chain. These two are read from the text, not run.
+- ECDSA: with node:crypto on P-256, a signature with s replaced by n-s still
+  verified and its SHA-256 differed. For Ed25519, S+L did not verify.
+- Words, abstract to end of the body and the appendices: 11,172 in -04, about
+  5,300 in -05.
+- Read on 2026-12-23: draft-asor-wimse-agent-delegation-chain-04 cites -04 and
+  binds each token to its holder's key; draft-schrock-ep-authorization-receipts-14
+  has a delegation member (scheme, ref, hash) that can hold the chain
+  identifier. CAMARA #330, PR #331, Commonalities #705 and Governance #220 are
+  all open.
+- No code tests the new rules. Implementation Status says so.
+
+### Open before submission
+
+The rest of the "grant identifier" list thread (15 of about 40 messages read);
+a whole-document read; author-tools; `/branch-review`; the document date.
+
+## 2026-12-23 — IETF -05 opened as `ietf/v6`: simplified scope, four rule changes
+
+### Decision
+
+The user approved the outline and four rule changes. Plan:
+`ietf/v6/docs/change-plan-05.md`.
+
+- **Scope.** Secure by default, authenticated by default, authorized as
+  needed, one grant per job. The draft covers the API calls that a verifier
+  sees and the agents that make them; shell, files, browser and hidden traffic
+  are out of scope. The aim is to slow down unattended automation where it can
+  do harm, not to block agents or to identify people.
+- **1. A link that names no class allows only r.** -04 does not clearly say
+  what such a link allows. x stays open when the link says x.
+- **2. Named checks replace the fixed person axes** (subjectClass, tenureMin,
+  credentialAgeMin, ageMin). The list was mostly telecom, and a CA's "real,
+  verified person" had no place in it. A child can add a check, never remove
+  one. Cost: the draft no longer compares durations itself.
+- **3. classSource is removed.** A trusted menu decides if there is one, else
+  the HTTP method. Cost: a link can no longer forbid a menu.
+- **4. The service that receives the call sets the base floor**, not the
+  Attestation Issuer: it carries the risk, and a CA cannot know which calls a
+  service should allow.
+
+"Floor" stays as the one term, with two parts: an action floor and a person
+floor.
+
+### Evidence
+
+PR #45 merged to main as `b4d6de5` on 2026-12-23 with the administrator
+override, on the user's word; the branch policy blocked a normal merge.
+`/branch-review` was not run on it (documents only).
+
 ## 2026-12-22 — IETF track purpose: an accountable party behind each chain; x stays open
 
 ### Decision

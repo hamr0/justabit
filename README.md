@@ -233,6 +233,10 @@ ietf/v5/docs/       FROZEN record of -04, SUBMITTED and posted
                     rwxlite 0.3.1 figures from exam #6; change-plan-04.md
                     is the approved plan; the -04 XML is byte-identical
                     to the posted bytes; -04 still cites ietf/v4/poc
+ietf/v6/docs/       WORKING copy of -05, NOT submitted: opened 2026-12-23;
+                    change-plan-05.md is the approved plan
+ietf/v6/poc/        the -05 test program (verifier.mjs and
+                    verifier-check.mjs); -05 cites it, with camara/v2/poc
 ```
 
 ## The two tracks
@@ -250,7 +254,8 @@ Each track cites the other as its counterpart; neither depends on the other's ap
   `ietf/v2/docs/`; v3 `-02` SUBMITTED and posted 2026-09-20, expires
   23 March 2027, at `ietf/v3/docs/`; v4 `-03` SUBMITTED and posted 2026-10-22,
   expires 25 April 2027, at `ietf/v4/docs/`; v5 `-04` SUBMITTED and posted
-  2026-11-15, expires 19 May 2027, at `ietf/v5/docs/`). What the
+  2026-11-15, expires 19 May 2027, at `ietf/v5/docs/`; v6 `-05` working copy,
+  NOT submitted, at `ietf/v6/docs/`). What the
   agent carries and how permissions flow: floor-gated SIM attestation, scoped monotone
   delegations, presentment via RFC 9421. The OAuth Working Group (`oauth@ietf.org`) is
   the target.

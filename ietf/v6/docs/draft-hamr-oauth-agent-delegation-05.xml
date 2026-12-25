@@ -1,0 +1,1622 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rfc xmlns:xi="http://www.w3.org/2001/XInclude" category="std" docName="draft-hamr-oauth-agent-delegation-05" ipr="trust200902" consensus="true" version="3">
+  <front>
+    <title abbrev="Agent Delegation Profile">An Attenuated Delegation Profile for Automated Agents</title>
+    <seriesInfo name="Internet-Draft" value="draft-hamr-oauth-agent-delegation-05"/>
+    <author initials="A." surname="Hassan" fullname="Amr Hassan">
+      <organization>Independent</organization>
+      <address>
+        <postal>
+          <city>San Francisco</city>
+          <region>California</region>
+          <country>United States of America</country>
+        </postal>
+        <email>avoidaccess@msn.com</email>
+      </address>
+    </author>
+    <date year="2026" month="December" day="25"/>
+    <area>Security</area>
+    <workgroup>Web Authorization Protocol</workgroup>
+    <keyword>OAuth</keyword>
+    <keyword>agent</keyword>
+    <keyword>delegation</keyword>
+    <keyword>attestation</keyword>
+    <keyword>attenuation</keyword>
+    <keyword>authorization</keyword>
+    <abstract>
+      <t>
+        Automated agents can act faster than a person can notice or
+        correct. This document defines an HTTP header field,
+        Agent-Delegation, that carries a chain of signed links. Each
+        link is written for one job. It says what an agent may do and
+        when the grant ends, and it can only narrow the link before it.
+        A verifier checks the chain against a floor. The action floor
+        sets which calls are allowed: r (reads), w (changes that can be
+        set back), and x (calls that cannot be undone), with an optional
+        count for each. The person floor names checks on the person or
+        organization behind the agent, answered with a signed yes or no
+        and never the data behind it. A floor can always be tightened
+        and never loosened. The document builds on HTTP Message
+        Signatures (RFC 9421). It does not define a credential format,
+        an identity system, or a revocation protocol.
+      </t>
+    </abstract>
+  </front>
+  <middle>
+
+    <section anchor="introduction" numbered="true" toc="default">
+      <name>Introduction</name>
+      <t>
+        An automated agent can act faster than a person can notice or
+        correct. A language model can also go past what the person
+        asked: a person asks an agent to search for a flight, and the
+        agent books one that cannot be refunded. An instruction to the
+        model is a request, not a limit.
+      </t>
+      <t>
+        The aim of this document is to slow down unattended automation
+        where it can do harm, with an accountable person or organization
+        behind it, and to leave the rest alone. It is not to block
+        agents, and it is not to identify people.
+      </t>
+      <t>
+        This document defines a chain of signed links, carried in one
+        HTTP header field. A link is written for one job, says what the
+        agent may do, and expires. An agent can pass work to another
+        agent only with the same authority or less.
+      </t>
+      <t>
+        A floor is the set of rules that a request has to meet. A link can
+        add to it and can never take away from it. It has two parts. The
+        action floor sets which calls are allowed: r (reads), w (changes
+        that can be set back), and x (calls that cannot be undone), each
+        with an optional count. The person floor names the checks that an
+        Attestation Issuer has to answer about the person or organization
+        behind the agent, with a signed yes or no and never the data
+        behind it. A floor starts broad and can always be tightened, never
+        loosened. The same mechanism therefore fits a simple personal
+        automation, a business process, and a regulated transaction.
+      </t>
+      <t>
+        A signed menu gives the class of each call. Without a trusted
+        menu, the HTTP method decides. Until a service verifies this
+        profile itself, the party that runs the agent can place the
+        verifier in front of the service.
+      </t>
+      <t>
+        Authentication is the default: every request that carries a
+        chain is signed <xref target="RFC9421"/>, and the verifier
+        checks that signature. Authorization is added as needed: an r
+        call can be made with or without a chain, a w call can need one
+        where the service or the owner wants it, and an x call is where
+        a chain matters most. It can start with a human act, expire
+        soon, and carry a count. A link that names no class allows only
+        r.
+      </t>
+      <t>
+        Who may be an Attestation Issuer, how a chain is traced to a
+        person, and who may ask, is for each jurisdiction. Rules on
+        agent identity, sometimes called "know your agent", are still
+        forming and are expected to mature. This document leaves room
+        for them and does not depend on them.
+      </t>
+      <t>
+        An agent can act through many doors: a shell, files, a browser,
+        a network connection, or an API. This document covers the API
+        calls that a verifier sees, and the agents that make them. The
+        verifier refuses a call outside the floor whatever the reason
+        for it. Calls that do not reach a verifier are out of scope.
+      </t>
+    </section>
+
+    <section anchor="conventions" numbered="true" toc="default">
+      <name>Conventions and Terminology</name>
+      <t>
+        The key words "MUST", "MUST NOT", "REQUIRED", "SHALL", "SHALL
+        NOT", "SHOULD", "SHOULD NOT", "RECOMMENDED", "NOT RECOMMENDED",
+        "MAY", and "OPTIONAL" in this document are to be interpreted as
+        described in BCP 14 <xref target="RFC2119"/> <xref target="RFC8174"/>
+        when, and only when, they appear in all capitals, as shown here.
+      </t>
+      <t>
+        This document defines the following terms:
+      </t>
+      <dl newline="false" spacing="normal">
+        <dt>Link:</dt>
+        <dd>
+          One signed grant: scope, floor, expiry, and the key of the
+          Delegate. Every link after the first is tied to its parent.
+        </dd>
+        <dt>Chain:</dt>
+        <dd>
+          The ordered links from the first grant to the agent that sends
+          the request.
+        </dd>
+        <dt>Delegator:</dt>
+        <dd>
+          The party that grants a link. The first Delegator is a person
+          or an organization.
+        </dd>
+        <dt>Delegate:</dt>
+        <dd>
+          The agent or sub-agent that receives a link.
+        </dd>
+        <dt>Service:</dt>
+        <dd>
+          The party that runs the API and receives the request.
+        </dd>
+        <dt>Verifier:</dt>
+        <dd>
+          The role that admits or refuses a request
+          (<xref target="placement"/>).
+        </dd>
+        <dt>Floor:</dt>
+        <dd>
+          The set of rules that a request has to meet. It has an action
+          floor and a person floor.
+        </dd>
+        <dt>Base floor:</dt>
+        <dd>
+          The floor that applies before any link tightens it. The
+          Service sets it. Where the Service does not verify this
+          profile, the party that runs the verifier sets it, for its own
+          verifier only.
+        </dd>
+        <dt>Attestation Issuer:</dt>
+        <dd>
+          A party that answers a named check with a signed yes, no, or
+          refusal, bound to a nonce, a chain, and an expiry. Each
+          jurisdiction or deployment decides who may be one.
+        </dd>
+        <dt>Trust source:</dt>
+        <dd>
+          The verifier's own configuration of keys: who may start a chain,
+          who may sign a menu, and which Attestation Issuers it trusts for
+          each check.
+        </dd>
+        <dt>Harness:</dt>
+        <dd>
+          The software that runs an agent and passes on its calls.
+        </dd>
+        <dt>Scope:</dt>
+        <dd>
+          The set of capabilities that a link grants.
+        </dd>
+      </dl>
+
+      <section anchor="example" numbered="true" toc="default">
+        <name>An Example</name>
+        <t>
+          This section is non-normative. A customer lets an agent buy
+          shares through a broker. The roles are:
+        </t>
+        <table>
+          <thead>
+            <tr><th>Role</th><th>In this example</th><th>What it does</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Delegator</td><td>The customer</td><td>Signs the link for the agent</td></tr>
+            <tr><td>Delegate</td><td>The agent</td><td>Signs each order</td></tr>
+            <tr><td>Service</td><td>The broker</td><td>Runs the API and executes the order</td></tr>
+            <tr><td>Verifier</td><td>The broker, or a gateway in front of its API</td><td>Checks the chain and the order, then admits or refuses it</td></tr>
+            <tr><td>Attestation Issuer</td><td>For example an accredited CA or a mobile network operator</td><td>Signs yes or no about the customer, and does not see the order</td></tr>
+          </tbody>
+        </table>
+        <ol spacing="normal" type="1">
+          <li>
+            <t>
+              The customer signs a link, with a key that the verifier
+              trusts. The link names the agent's key. Its scope covers
+              orders, it allows x calls with xBudget 2, it needs the check
+              real-person, and it expires at the end of the day.
+            </t>
+          </li>
+          <li>
+            <t>
+              The agent signs the order "buy 10 shares" and sends it with
+              the chain.
+            </t>
+          </li>
+          <li>
+            <t>
+              The verifier checks the chain and the signature of the
+              order. It makes a nonce and gets a signed yes for
+              real-person. It can use this answer for later orders on the
+              chain until the answer expires.
+            </t>
+          </li>
+          <li>
+            <t>
+              The order is an x call. The link allows x and the count is
+              not reached, so the verifier admits the order and the broker
+              executes it.
+            </t>
+          </li>
+          <li>
+            <t>
+              A copy of the signed order arrives. The verifier rejects it,
+              because it has seen the nonce of that order before.
+            </t>
+          </li>
+          <li>
+            <t>
+              The agent did not get the response and signs the same order
+              again. This is a new call, and it uses the second of the two
+              x calls. The broker has to recognize the repeated order, for
+              example by an order number in the content.
+            </t>
+          </li>
+        </ol>
+        <t>
+          No Attestation Issuer gives this answer today
+          (<xref target="appendix-a"/>).
+        </t>
+      </section>
+
+    </section>
+
+    <section anchor="chain" numbered="true" toc="default">
+      <name>The Chain</name>
+      <section anchor="header" numbered="true" toc="default">
+        <name>The Agent-Delegation Header Field</name>
+        <t>
+          Agent-Delegation is an HTTP field. It carries a chain from a
+          Delegate to a Service or to the next Delegate. It is a
+          Structured Field <xref target="RFC9651"/>: a List of Byte
+          Sequences, one per link, from the root link L(0) to the last
+          link L(n).
+        </t>
+        <artwork>
+Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
+        </artwork>
+        <t>
+          This document does not mandate a credential format for a link. A
+          verifier MUST be able to read the scope, floor, expiry, Delegate
+          key, and signature of each link before it evaluates the chain.
+          Any intermediary that can read HTTP headers can read this field,
+          so a link MUST NOT carry personal data. A verifier MUST reject a
+          link that has the same key twice in one object.
+        </t>
+      </section>
+
+      <section anchor="rfc9421-profile" numbered="true" toc="default">
+        <name>The Request Signature</name>
+        <t>
+          The Delegate that sends the request MUST sign it with
+          <xref target="RFC9421"/>, using the key that L(n) names. The
+          signature MUST cover the Agent-Delegation field, the method
+          (<tt>@method</tt>), the target (<tt>@target-uri</tt>), and, if
+          the request has content, the Content-Digest field
+          <xref target="RFC9530"/>. Without these, a signature could be
+          moved to another call. If the signature covers Content-Digest,
+          the verifier MUST compare that field with the content received,
+          also when no content was received. The signature MUST include
+          the <tt>keyid</tt>, <tt>alg</tt>, <tt>created</tt>,
+          <tt>expires</tt>, and <tt>nonce</tt> parameters, and the
+          <tt>tag</tt> "agent-delegation". A verifier that needs a nonce
+          of its own choosing SHOULD ask for it with the Accept-Signature
+          field.
+        </t>
+        <t>
+          The verifier uses the signature with the tag "agent-delegation",
+          and MUST reject a request that does not have exactly one. It
+          takes the key from L(n), and MUST NOT use <tt>keyid</tt> to
+          choose another.
+        </t>
+        <t>
+          A verifier MUST reject a request whose signature lacks a
+          required parameter or has expired. It MUST reject an x call
+          whose nonce it has already seen before that expiry, and SHOULD
+          do the same for other calls. It MUST check and record the nonce
+          in the same step, so that two copies sent at the same time
+          cannot both be admitted. It keeps each nonce until the signature
+          expires, so it SHOULD set a maximum time between
+          <tt>created</tt> and <tt>expires</tt>.
+        </t>
+        <t>
+          The nonce of this signature binds one HTTP message. The nonce of
+          a signed answer (<xref target="attestation"/>) binds one answer
+          to one verifier. They are separate, and a verifier MUST NOT
+          treat one as the other.
+        </t>
+      </section>
+
+      <section anchor="scope" numbered="true" toc="default">
+        <name>Scope</name>
+        <t>
+          A scope is a set of opaque capability strings. Scope S1 is
+          contained in scope S2 only if every string of S1 is
+          octet-for-octet equal to a string of S2. A verifier MUST NOT
+          apply wildcards, prefixes, hierarchy, case folding, or any
+          normalization. The empty set is a valid scope.
+        </t>
+      </section>
+
+      <section anchor="attenuation" numbered="true" toc="default">
+        <name>A Link Can Only Narrow</name>
+        <t>
+          Each link MUST name the public key of its Delegate. The
+          signature of a link MUST cover its scope, floor, expiry, and
+          Delegate key and, for every link after the root, the SHA-256
+          digest of the parent link. The digest is over the decoded bytes
+          of the parent in the header field. A link therefore cannot be
+          moved under another parent. The key that signs L(0) MUST come
+          from the verifier's trust source, and never from the message.
+          For every link L(i) after the root:
+        </t>
+        <ol spacing="normal" type="1">
+          <li>
+            <t>
+              its scope MUST be contained in the scope of L(i-1);
+            </t>
+          </li>
+          <li>
+            <t>
+              its floor MUST be at least as tight as the floor of L(i-1);
+            </t>
+          </li>
+          <li>
+            <t>
+              its expiry MUST NOT be later than the expiry of L(i-1);
+            </t>
+          </li>
+          <li>
+            <t>
+              it MUST be signed with the key that L(i-1) names for its
+              Delegate;
+            </t>
+          </li>
+          <li>
+            <t>
+              its parent digest MUST be equal to the digest of L(i-1).
+            </t>
+          </li>
+        </ol>
+        <t>
+          A verifier MUST check these rules for every pair of links, and
+          MUST reject the whole chain if one rule fails. It MUST have a
+          maximum chain length and MUST reject a longer chain before it
+          evaluates any link. A link with a missing or invalid expiry has
+          expired. To widen a grant, the Delegator starts a new chain.
+        </t>
+      </section>
+
+    </section>
+
+    <section anchor="floors" numbered="true" toc="default">
+      <name>Floors</name>
+      <section anchor="tighten-only" numbered="true" toc="default">
+        <name>Tighten Only</name>
+        <t>
+          The Service sets the base floor. Where the Service does not
+          verify this profile, the party that runs the verifier sets it,
+          for its own verifier only. The base floor gives the highest
+          class it allows, any counts, and any checks. The Service also
+          decides which classes of call need a chain. A call without a
+          chain does not enter the steps of <xref target="verification"/>:
+          the Service admits or refuses it by its own rules.
+        </t>
+        <t>
+          A floor has five members, all optional: actionClass, rBudget,
+          wBudget, xBudget, and checks. A verifier MUST reject a floor
+          that has any other member, or an invalid value, such as an
+          unknown class or a negative count.
+        </t>
+        <t>
+          Where the base floor and the chain differ, the tighter value
+          applies: the lower class, the smaller count, and all the checks
+          of both. A link therefore never loosens the base floor, and one
+          chain can be used at Services with different base floors.
+        </t>
+        <t>
+          Between links, a looser value is an error, and the chain MUST be
+          rejected. A child link that leaves out a count or a check that
+          its parent set is looser.
+        </t>
+      </section>
+
+      <section anchor="action-class-values" numbered="true" toc="default">
+        <name>The Action Floor</name>
+        <t>
+          actionClass is the highest class of call that a link allows, in
+          the order r &lt; w &lt; x, read as in chmod:
+        </t>
+        <dl newline="false" spacing="normal">
+          <dt>r:</dt>
+          <dd>
+            the call reads and changes nothing.
+          </dd>
+          <dt>w:</dt>
+          <dd>
+            the call changes something, and a later call can set it back.
+          </dd>
+          <dt>x:</dt>
+          <dd>
+            the call cannot be undone. After it, no later call can put
+            things back the way they were. The thing is gone, for example
+            a delete or a stopped job. Or it is out of the caller's hands,
+            for example a payment, a message sent, a run started, or a
+            secret or a right given to someone.
+          </dd>
+        </dl>
+        <t>
+          A call that grants or widens access is x, because someone can
+          use the access before it is taken back. A call that only narrows
+          access is w. A call that sets access and does not say which is
+          x. Whose resource a call changes does not change its class. A
+          party that is not sure whether a call can be undone declares x.
+        </t>
+        <t>
+          A link that names no actionClass allows only r. A base floor
+          that names no actionClass adds no limit of its own.
+        </t>
+      </section>
+
+      <section anchor="write-budget" numbered="true" toc="default">
+        <name>Counts</name>
+        <t>
+          rBudget, wBudget, and xBudget limit how many calls of each class
+          a chain can make. Each is a non-negative integer. No number
+          means no limit, so a link that says x with no xBudget allows any
+          number of x calls. A short label such as "rw+2x" means
+          actionClass x with xBudget 2.
+        </t>
+        <t>
+          For each chain and each limited class, the verifier counts the
+          calls that it has admitted. It MUST reject a call if this count
+          has reached the limit that applies to the request, and MUST NOT
+          disclose the count. It MUST check and increase the count in the
+          same step, so that two requests at the same time cannot both use
+          the last call. Links with the same root share the count, so one
+          Delegate can use calls that another expected. A Delegator that
+          does not want this starts a separate chain
+          (<xref target="chain-identifier"/>). A call that was admitted
+          when no limit applied is not counted. A counted call stays
+          counted if it fails or if its result is not known.
+        </t>
+        <t>
+          Counts are kept per verifier. N verifiers that share no state
+          can together admit N times the limit. A count limits the number
+          of calls, not their value: one x call can move any amount.
+          Limits on value belong in the authorization details of
+          <xref target="RFC9396"/>.
+        </t>
+      </section>
+
+      <section anchor="person-floor" numbered="true" toc="default">
+        <name>The Person Floor</name>
+        <t>
+          checks is a set of names. Each name is one check about the
+          person or organization behind the agent, for example that an
+          accredited authority verified a real person. The Attestation
+          Issuer that offers a check publishes its name and its meaning. A
+          verifier is configured with the checks it knows and, for each,
+          the Attestation Issuers it trusts. It MUST reject a chain that
+          needs a check it does not know.
+        </t>
+        <t>
+          Names are compared octet for octet. A child link can add a check
+          and MUST NOT remove one. Two checks with different thresholds,
+          such as a line held for two years and for three years, are two
+          names, and a verifier does not compare them.
+        </t>
+        <t>
+          The checks apply to the whole chain, not to one call. A
+          deployment that wants a stricter check for x calls can use a
+          separate chain for them.
+        </t>
+        <t>
+          A signed yes shows that the person or organization behind the
+          agent passed the check. It does not show that the person agreed
+          to an action.
+        </t>
+      </section>
+
+      <section anchor="chain-identifier" numbered="true" toc="default">
+        <name>The Chain Identifier</name>
+        <t>
+          The verifier derives the chain identifier itself: the SHA-256
+          digest <xref target="RFC6234"/> of the signature bytes of L(0),
+          as sent. It MUST NOT take the identifier from the request. As
+          text, for example in a signed answer, the identifier is written
+          in base64url without padding <xref target="RFC7515"/>. Every
+          link of a chain gives the same identifier, so a new child link
+          does not give a new count.
+        </t>
+        <t>
+          A new grant MUST have a root link that differs from every
+          earlier one, for example in its Delegate key, also when its
+          terms are the same. Otherwise some signature algorithms give the
+          same chain identifier, and the new grant shares the count and
+          the revoked mark of the old one. A link is never changed in
+          place. New terms for the first grant need a new root link, and
+          so give a new chain identifier.
+        </t>
+        <t>
+          Some signature algorithms let anyone change a valid signature
+          into a second valid one, which would give a new identifier and a
+          new count. A verifier MUST accept only one form of the signature
+          of L(0): one encoding and, for ECDSA, only the lower of the two
+          possible s values. Ed25519 <xref target="RFC8032"/> has only one
+          form.
+        </t>
+        <t>
+          Other work gives a grant an identifier that the authorization
+          server assigns, often at random. The chain identifier is
+          different: any verifier can compute it, and no party assigns it.
+          It carries no authority.
+        </t>
+        <t>
+          A verifier MAY mark a chain identifier as revoked. It MUST then
+          reject every request on that chain, with the same outcome as any
+          other rejection. The mark is local to that verifier. It stops
+          the whole chain, and cannot stop one child link alone. This is
+          not a revocation protocol.
+        </t>
+      </section>
+
+    </section>
+
+    <section anchor="action-class" numbered="true" toc="default">
+      <name>The Class of a Call</name>
+      <section anchor="classification" numbered="true" toc="default">
+        <name>From the HTTP Method</name>
+        <t>
+          Without a trusted menu, the method decides: GET, HEAD, OPTIONS,
+          and QUERY <xref target="RFC10008"/> are r; PUT and PATCH are w;
+          DELETE, POST, and any other method are x. This can be wrong both
+          ways. A menu corrects it.
+        </t>
+      </section>
+
+      <section anchor="declared-menu" numbered="true" toc="default">
+        <name>From a Signed Menu</name>
+        <t>
+          A menu is a JSON Web Signature <xref target="RFC7515"/> that
+          maps each operation of one API to r, w, or x. Its payload has
+          two members: iss, the origin of the API
+          <xref target="RFC6454"/>, and menu, an object whose keys have
+          the form "METHOD path-template". A segment such as {callId}
+          stands for exactly one non-empty path segment. The signature
+          algorithm (alg) is Ed25519 <xref target="RFC9864"/>, and no
+          other is accepted. A menu that has the same key twice in one
+          object, or a class other than r, w, or x, is not trusted.
+        </t>
+        <t>
+          A menu is signed by the Service or, if the Service has none, by
+          the party that runs the agent. The verifier MUST be configured
+          with the signer's key and MUST NOT take it from the menu. A menu
+          from the party that runs the agent limits only the verifiers of
+          that party. It never makes a Service admit more.
+        </t>
+        <t>
+          Where a trusted menu names the call, its class replaces the
+          method default. The method and the number of segments MUST
+          match, and the key with the most literal segments wins. If there
+          is a tie, the highest class among the tied keys applies. If the
+          class of an operation depends on its query or content, the menu
+          MUST give the highest class it can have. If no key matches, if
+          the menu is not trusted, or if iss is not the origin of the
+          request, the method default applies.
+        </t>
+        <t>
+          The verifier compares the path of the request as it was
+          received. It MUST reject a request whose path has a dot segment
+          ("." or "..") or a percent-encoded unreserved character
+          <xref target="RFC3986"/>, such as %2e for a dot. Otherwise the
+          verifier and the Service could read two different paths.
+        </t>
+        <t>
+          A verifier MUST NOT build or change a menu while it admits a
+          request.
+        </t>
+      </section>
+
+      <section anchor="menu-publication" numbered="true" toc="default">
+        <name>How to Make a Menu</name>
+        <t>
+          This section is non-normative. A Service can publish its menu
+          with its API description. Until it does, the party that runs the
+          agent can build one when a job starts. A tool can do this from
+          the API description: it reads the HTTP method and the verb in
+          the name of each call, picks the tighter class when it is
+          unsure, and marks the calls that a person should check. One such
+          tool gave the right class for 90.3% of 1588 calls, a tighter
+          class than needed for 7.5%, and a looser class for 2.2%
+          (<xref target="implementation-status"/>). A looser class lets
+          through a call that a floor should refuse, and the party that
+          signs a menu is responsible for it.
+        </t>
+        <t>
+          The same menu can give tool hints. In MCP <xref target="MCP"/>,
+          r gives readOnlyHint true; w gives readOnlyHint false and
+          destructiveHint false; x gives readOnlyHint false and
+          destructiveHint true. The match with MCP is not exact: there,
+          destructiveHint false means only additive updates, and w can
+          also replace a value. In WebMCP <xref target="WEBMCP"/>, r gives
+          readOnlyHint true; w gives readOnlyHint false and
+          consequentialHint false; x gives readOnlyHint false and
+          consequentialHint true. Both say that a client cannot rely on
+          hints from an untrusted source. A signed menu is one way to give
+          them a trusted source.
+        </t>
+      </section>
+
+    </section>
+
+    <section anchor="attestation" numbered="true" toc="default">
+      <name>The Signed Answer</name>
+      <section anchor="answer-content" numbered="true" toc="default">
+        <name>What an Answer Holds</name>
+        <t>
+          For each check that applies to a chain, the verifier needs one
+          signed answer. This document does not mandate its format. An
+          answer MUST:
+        </t>
+        <ol spacing="normal" type="1">
+          <li>
+            <t>
+              be signed by the Attestation Issuer, and be verified over
+              the exact bytes received;
+            </t>
+          </li>
+          <li>
+            <t>
+              name the check, and give the result: yes, no, or refused;
+            </t>
+          </li>
+          <li>
+            <t>
+              carry the verifier's nonce, unchanged;
+            </t>
+          </li>
+          <li>
+            <t>
+              carry the chain identifier
+              (<xref target="chain-identifier"/>), so that an answer about
+              one chain cannot be used for another;
+            </t>
+          </li>
+          <li>
+            <t>
+              carry an expiry. A missing or invalid expiry means that the
+              answer has expired;
+            </t>
+          </li>
+          <li>
+            <t>
+              not carry the data behind the result, such as a name, a
+              number, or a date of birth.
+            </t>
+          </li>
+        </ol>
+        <t>
+          A verifier MUST reject an answer that has the same key twice in
+          one object, or a member that the verifier does not know. The
+          verifier makes a new nonce for each answer that it asks for.
+        </t>
+        <t>
+          The answer is about the party that signed L(0). How the
+          Attestation Issuer checks that party, and how it ties the party
+          to the key, is outside this document. So is the way that the
+          nonce reaches the Attestation Issuer and the answer reaches the
+          verifier.
+        </t>
+        <t>
+          A verifier can use one answer for every request on the chain
+          until the answer expires. A person can therefore be checked
+          once, at the start of a job.
+        </t>
+      </section>
+
+      <section anchor="refusal" numbered="true" toc="default">
+        <name>Yes, No, and Refusal</name>
+        <t>
+          A signed no means that the check failed. If the Attestation
+          Issuer cannot or will not answer, for example because its data
+          is incomplete, it MUST return a signed answer with the result
+          refused. It MUST NOT guess. A verifier MUST NOT treat a refusal
+          as a no, and MUST NOT admit a request on either.
+        </t>
+      </section>
+
+    </section>
+
+    <section anchor="placement" numbered="true" toc="default">
+      <name>Where the Verifier Sits</name>
+      <t>
+        The verifier is a role, not a component. On each path to an
+        effect, it is the first point that has to admit the request before
+        the effect can happen on that path. A gateway, a harness, or the
+        Service itself can have this role. A component that only observes
+        or advises does not have it, and neither does an agent that
+        chooses not to send a request.
+      </t>
+      <t>
+        Each path is checked separately. For each effect that a deployment
+        protects, every path to that effect MUST cross a verifier. The
+        test is simple: if one path can cause the effect without a
+        verifier, the effect is not protected, however well the other
+        paths are guarded.
+        <xref target="I-D.schrock-action-evidence-boundary"/> has a
+        related condition on what a deployment may claim.
+      </t>
+    </section>
+
+    <section anchor="verification" numbered="true" toc="default">
+      <name>Verification Steps</name>
+      <t>
+        A verifier MUST do these steps in order. Any failure MUST give the
+        same rejection, so that the sender cannot learn which step failed.
+      </t>
+      <ol spacing="normal" type="1">
+        <li>
+          <t>
+            Read the links. Reject if the chain is longer than the
+            configured maximum, or if a link has the same key twice in one
+            object (<xref target="header"/>).
+          </t>
+        </li>
+        <li>
+          <t>
+            Verify the signature of L(0) with a key from the trust source,
+            in its one accepted form (<xref target="chain-identifier"/>),
+            and of each later link with the key named in the link before
+            it. For each link after the root, reject unless its parent
+            digest is the SHA-256 digest of the link before it.
+          </t>
+        </li>
+        <li>
+          <t>
+            Verify the request signature with the key named in L(n), and
+            check what it covers, its parameters, its expiry, and the
+            digest of the content (<xref target="rfc9421-profile"/>).
+          </t>
+        </li>
+        <li>
+          <t>
+            Reject if any link has expired.
+          </t>
+        </li>
+        <li>
+          <t>
+            Check the narrowing rules for every pair of links
+            (<xref target="attenuation"/>).
+          </t>
+        </li>
+        <li>
+          <t>
+            Combine the chain with the base floor
+            (<xref target="tighten-only"/>). Reject a floor that has an
+            unknown member or an invalid value, and a check that the
+            verifier does not know.
+          </t>
+        </li>
+        <li>
+          <t>
+            Derive the chain identifier
+            (<xref target="chain-identifier"/>). Reject if it is marked as
+            revoked.
+          </t>
+        </li>
+        <li>
+          <t>
+            For each check, verify a signed answer
+            (<xref target="answer-content"/>) from an Attestation Issuer
+            that is trusted for that check. Reject an answer that has the
+            same key twice in one object or a member that the verifier
+            does not know. Reject unless the name of the check, the nonce,
+            and the chain identifier match, the answer has not expired,
+            and the result is yes.
+          </t>
+        </li>
+        <li>
+          <t>
+            Reject a path that has a dot segment or a percent-encoded
+            unreserved character (<xref target="declared-menu"/>). Find
+            the class of the call (<xref target="action-class"/>). Reject
+            if it is higher than the class allowed. Then check and record
+            the nonce of the request signature in one step. Reject if the
+            call is x and the nonce was seen before.
+          </t>
+        </li>
+        <li>
+          <t>
+            Reject if the scope of L(n) does not cover the call. What each
+            capability string covers is for the Service to define. Then
+            apply any other policy of the Service.
+          </t>
+        </li>
+        <li>
+          <t>
+            If a limit applies to the class, check and increase the count
+            in one step. Reject if the limit has been reached.
+          </t>
+        </li>
+      </ol>
+      <t>
+        The trust source is where a deployment applies the accreditation
+        and liability rules of its jurisdiction.
+      </t>
+    </section>
+
+    <section anchor="related-work" numbered="true" toc="default">
+      <name>Relationship to Existing Work</name>
+      <t>
+        The OAuth Working Group charter <xref target="OAUTH-CHARTER"/> has
+        a work item for "authorization of automated agents working on
+        behalf of users". This document is written for that work item.
+      </t>
+      <t>
+        <strong>What this document covers.</strong> Work on agents has
+        three parts: who may act and how much, what one exact call may do,
+        and what was done. This document covers the first.
+        <xref target="RFC9396"/> and
+        <xref target="I-D.das-agentic-tool-binding"/> cover the details of
+        a call. <xref target="I-D.schrock-ep-authorization-receipts"/>
+        covers evidence of approval. A receipt can carry the chain
+        identifier; its delegation member has a place for one. A signature
+        over both then ties the receipt to the chain. The receipt format
+        decides who signs it and how its time is proved.
+      </t>
+      <t>
+        <strong>Controls that API providers have today.</strong> They
+        already let a person limit a credential, each in its own way.
+        GitHub sets read, write, or admin for each permission
+        <xref target="GITHUB-TOKENS"/>. Cloudflare sets Read or Edit
+        <xref target="CLOUDFLARE-TOKENS"/>. AWS sorts actions into five
+        access levels <xref target="AWS-IAM"/>. In all three, a delete has
+        the same level as an edit. The classes in this document separate
+        the two, in one form for every API.
+      </t>
+      <t>
+        <strong>Other delegation chains.</strong>
+        <xref target="I-D.asor-wimse-agent-delegation-chain"/> carries
+        authority in JWT access tokens, names the principal, and binds
+        each token to its holder's key. This document gives each call a
+        class, counts calls, and learns only a yes or no about the person.
+        The comparison of actionClass follows the rank constraint of that
+        draft. Its limits on a count apply per token or per subtree; here,
+        all links with the same root share one count.
+        <xref target="I-D.reece-wimse-cross-org-delegation"/> and
+        <xref target="I-D.sweeney-wimse-credential-delegation"/> are also
+        close to this work.
+        <xref target="I-D.jejelowo-oauth-delegated-grant-chains"/> carries
+        a chain in one token that an authorization server signs, with an
+        identifier for each link.
+      </t>
+      <t>
+        <strong>Actors.</strong>
+        <xref target="I-D.ietf-oauth-actor-profile"/> is the working group
+        document that names the actors in a delegation. This document does
+        not name an actor. It limits what the agent can do, and can be
+        used with that profile.
+      </t>
+      <t>
+        <strong>Agent identity.</strong>
+        <xref target="I-D.klrc-aiagent-auth"/> describes authentication
+        and authorization for agents, including agent identifiers. This
+        document defines no agent identifier and can be used with one.
+      </t>
+    </section>
+
+    <section anchor="implementation-status" numbered="true" toc="default">
+      <name>Implementation Status</name>
+      <t>
+        This section follows <xref target="RFC7942"/>. The three
+        implementations below are by the author of this document and are
+        open source. None has had external review, and none implements the
+        whole profile. No Attestation Issuer has reviewed it.
+      </t>
+      <t>
+        <strong>justabit proof of concept.</strong> Node.js code at
+        <eref target="https://github.com/hamr0/justabit"/> tests signed
+        answers in 114 cases (<tt>camara/v2/poc</tt>): the signature, the
+        nonce, the expiry, the refusal, and the rejection of raw data. All
+        passed on 2026-10-22. The answers have the format of an earlier
+        revision, without a chain identifier.
+      </t>
+      <t>
+        A second program (<tt>ietf/v6/poc</tt>) tests the verification
+        steps of <xref target="verification"/> and runs the vectors of
+        <xref target="vectors"/>. For each vector that is rejected, it
+        also runs the same request without the fault, which must be
+        admitted. It then breaks the checks, one at a time, to show that a
+        case fails. All 241 cases passed, and all 113 broken versions were
+        found, on 2026-12-25. It runs in one process, with no HTTP server
+        and no real Attestation Issuer.
+      </t>
+      <t>
+        <strong>rwxmap and rwxlite.</strong> rwxmap
+        <xref target="RWXMAP"/> builds a menu from an OpenAPI description
+        with fixed rules on the method and the words in each name. It does
+        not sign the menu. It can pass the calls it is unsure about to
+        rwxlite <xref target="RWXLITE"/>, a small classifier that runs on
+        the local machine and gives the same answer for the same input.
+        rwxmap 0.11.0 with rwxlite 0.3.1 was scored once, on 2026-11-08,
+        on 1588 calls from five APIs whose providers were in neither the
+        data for its rules nor the training data, checked by provider
+        name:
+      </t>
+      <table>
+        <thead>
+          <tr><th>Result</th><th>rwxmap with rwxlite (default)</th><th>Rules alone</th><th>rwxlite alone</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>right class</td><td>1434 (90.3%)</td><td>1305 (82.2%)</td><td>1288 (81.1%)</td></tr>
+          <tr><td>tighter than needed</td><td>119 (7.5%)</td><td>240 (15.1%)</td><td>287 (18.1%)</td></tr>
+          <tr><td>looser than needed</td><td>35 (2.2%)</td><td>43 (2.7%)</td><td>13 (0.8%)</td></tr>
+        </tbody>
+      </table>
+      <t>
+        In the last column, any call below 95% confidence is x and marked
+        for review. Two limits apply. The correct answers were written by
+        two copies of one language model, which agreed on 98.5% of the
+        calls; the author decided the other 24. This shows consistency,
+        not truth. Some descriptions in the training data also mention the
+        five providers by name.
+      </t>
+      <t>
+        <strong>bareguard.</strong> bareguard <xref target="BAREGUARD"/>
+        is a gate that a harness puts in front of an agent's calls. Each
+        call has one letter, and each agent has a grant such as "r--" or
+        "rwx". It refuses a call that is not listed, and it cuts the grant
+        of a child agent to what its parent holds. It reads the output of
+        rwxmap. It does not verify the header field or a signed menu, and
+        its grants do not expire. This describes npm version 0.25.1.
+      </t>
+    </section>
+
+    <section anchor="security" numbered="true" toc="default">
+      <name>Security Considerations</name>
+      <ul spacing="normal">
+        <li>
+          <t>
+            <strong>Every link counts.</strong> A verifier that checks
+            only the last link misses a link that widened the grant
+            earlier in the chain.
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>A copied chain is not enough.</strong> Header fields
+            can be read on the way. Without the key named in the last
+            link, a copied chain cannot be used. A stolen key can be used
+            until the link expires or the verifier marks the chain as
+            revoked.
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>Replay.</strong> Someone can send a copied request
+            again until its signature expires. The nonce rule in
+            <xref target="rfc9421-profile"/> stops this for x calls at one
+            verifier. Verifiers that share no state do not share their
+            lists of nonces. The nonce stops a copy of a signed request,
+            not a second request for the same action. The Service has to
+            recognize a repeated action (<xref target="example"/>).
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>No revocation protocol.</strong> A link or an answer
+            is valid until it expires. A revoked mark works only at the
+            verifier that sets it. Short expiries limit the harm.
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>A parent keeps its authority.</strong> A narrower
+            child does not reduce what the holder of the parent link can
+            do.
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>An open x.</strong> A chain that allows x with no
+            count can make any number of x calls until it expires. This is
+            allowed on purpose. A Service that does not want it sets a
+            tighter base floor.
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>A chain can be left out.</strong> An agent can send a
+            call without its chain. The limits of a chain hold only for
+            the classes of call that need one
+            (<xref target="tighten-only"/>).
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>A yes is not proof of presence.</strong> It does not
+            show that a human is present, that the person agreed to a
+            call, or that one person backs only one agent. A check based
+            on cost, such as how long a line has been held, makes a false
+            identity slower and more expensive, not impossible.
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>The trust source is a central point.</strong> If it is
+            wrong or not available, every decision that uses it is
+            affected.
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>Menus.</strong> A menu can declare a call looser than
+            its method default. The signer is responsible for that. The
+            check of iss and of the configured key stops a menu for one
+            API from being used for another. If a Service accepts one
+            operation under two paths, for example with and without a
+            slash at the end, or with %2F read as a slash, only a path
+            that the menu names gets its class from the menu. The other
+            path gets the method default, which can be looser. The reverse
+            can also happen. A segment such as "..%2Fpayments" matches a
+            parameter of the menu and gets its class, although a Service
+            that decodes %2F can run another operation. Such a Service
+            should reject these paths.
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>The method default can be too loose.</strong> GET,
+            HEAD, OPTIONS, and QUERY are r, but some APIs change something
+            on a GET, against <xref target="RFC9110"/>. PUT and PATCH are
+            w, but some of them grant access or cannot be undone. A menu
+            can correct this.
+          </t>
+        </li>
+        <li>
+          <t>
+            <strong>Another person's settings.</strong> The class depends
+            on whether a call can be undone, not on whose resource it
+            changes. A call that sets another person's password, or grants
+            or widens their access, is x. A call that only narrows their
+            access is w. A menu may declare it x.
+          </t>
+        </li>
+      </ul>
+    </section>
+
+    <section anchor="privacy" numbered="true" toc="default">
+      <name>Privacy Considerations</name>
+      <ul spacing="normal">
+        <li>
+          <t>
+            The verifier learns yes or no, never the data behind it. No
+            party in the chain may add that data.
+          </t>
+        </li>
+        <li>
+          <t>
+            The Attestation Issuer sees which verifier asks, about which
+            person and which chain. Its records make tracing possible, and
+            they are also a privacy cost. This document does not solve
+            this. What is kept, for how long, and who may ask is for each
+            jurisdiction.
+          </t>
+        </li>
+        <li>
+          <t>
+            The keys and the chain identifier are the same at every
+            Service that sees the chain, so Services can compare them. A
+            new chain with new keys for each job limits this.
+          </t>
+        </li>
+        <li>
+          <t>
+            This document defines no agent identifier. Identity rules that
+            form later can add one.
+          </t>
+        </li>
+      </ul>
+    </section>
+
+    <section anchor="iana" numbered="true" toc="default">
+      <name>IANA Considerations</name>
+      <t>
+        This document registers the following entry in the "Hypertext
+        Transfer Protocol (HTTP) Field Name Registry" defined by
+        <xref target="RFC9110"/>:
+      </t>
+      <table>
+        <thead>
+          <tr><th>Field Name</th><th>Status</th><th>Structured Type</th><th>Reference</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Agent-Delegation</td><td>permanent</td><td>List</td><td>This document, <xref target="header"/></td></tr>
+        </tbody>
+      </table>
+      <t>
+        No other IANA actions are required by this document.
+      </t>
+    </section>
+
+  </middle>
+
+  <back>
+    <references>
+      <name>Normative References</name>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.2119.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.8174.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9651.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9421.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9530.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9864.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9110.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.10008.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.7515.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.6454.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.3986.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.6234.xml"/>
+    </references>
+    <references>
+      <name>Informative References</name>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.7942.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.8032.xml"/>
+      <xi:include href="https://bib.ietf.org/public/rfc/bibxml/reference.RFC.9396.xml"/>
+      <reference anchor="I-D.das-agentic-tool-binding" target="https://datatracker.ietf.org/doc/html/draft-das-agentic-tool-binding-03">
+        <front>
+          <title>tool_use Is Not invoke(): Binding Execution-Finality to Agentic Tool-Call Interfaces and MCP</title>
+          <author fullname="Sangam Das" initials="S." surname="Das">
+            <organization>Independent Inventor</organization>
+          </author>
+          <date day="5" month="September" year="2026"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-das-agentic-tool-binding-03"/>
+      </reference>
+      <reference anchor="I-D.schrock-ep-authorization-receipts" target="https://datatracker.ietf.org/doc/html/draft-schrock-ep-authorization-receipts-14">
+        <front>
+          <title>Authorization Receipts for High-Risk Agent Actions</title>
+          <author fullname="Iman Schrock" initials="I." surname="Schrock">
+            <organization>EMILIA Protocol, Inc.</organization>
+          </author>
+          <date day="22" month="December" year="2026"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-schrock-ep-authorization-receipts-14"/>
+      </reference>
+      <reference anchor="I-D.schrock-action-evidence-boundary" target="https://datatracker.ietf.org/doc/html/draft-schrock-action-evidence-boundary-07">
+        <front>
+          <title>The Action Evidence Boundary for Consequential Agent Effects</title>
+          <author fullname="Iman Schrock" initials="I." surname="Schrock">
+            <organization>EMILIA Protocol, Inc.</organization>
+          </author>
+          <date day="25" month="September" year="2026"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-schrock-action-evidence-boundary-07"/>
+      </reference>
+      <reference anchor="I-D.ietf-oauth-actor-profile" target="https://datatracker.ietf.org/doc/html/draft-ietf-oauth-actor-profile-00">
+        <front>
+          <title>OAuth Actor Profile for Delegation</title>
+          <author initials="K." surname="McGuinness"><organization>Independent</organization></author>
+          <date year="2026" month="December" day="18"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-ietf-oauth-actor-profile-00"/>
+      </reference>
+      <reference anchor="I-D.jejelowo-oauth-delegated-grant-chains" target="https://datatracker.ietf.org/doc/html/draft-jejelowo-oauth-delegated-grant-chains-03">
+        <front>
+          <title>Cross-Organization Delegated Grants: An OAuth Profile for Actor Chains, Attenuating Authorization Details and Token Status</title>
+          <author initials="F. B." surname="Jejelowo"><organization>Decionis, Inc.</organization></author>
+          <date year="2026" month="December" day="22"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-jejelowo-oauth-delegated-grant-chains-03"/>
+      </reference>
+      <reference anchor="I-D.klrc-aiagent-auth" target="https://datatracker.ietf.org/doc/draft-klrc-aiagent-auth/">
+        <front>
+          <title>AI Agent Authentication and Authorization</title>
+          <author initials="P." surname="Kasselman"><organization>Defakto Security</organization></author>
+          <author initials="J." surname="Lombardo"><organization>AWS</organization></author>
+          <author initials="Y." surname="Rosomakho"><organization>Zscaler</organization></author>
+          <author initials="B." surname="Campbell"><organization>Ping Identity</organization></author>
+          <author initials="N." surname="Steele"><organization>OpenAI</organization></author>
+          <author initials="A." surname="Parecki"><organization>Okta</organization></author>
+          <date month="July" day="6" year="2026"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-klrc-aiagent-auth-03"/>
+      </reference>
+      <reference anchor="I-D.asor-wimse-agent-delegation-chain" target="https://datatracker.ietf.org/doc/html/draft-asor-wimse-agent-delegation-chain-04">
+        <front>
+          <title>Verifiable Attenuated Delegation for AI Agent Chains</title>
+          <author fullname="Rafael Asor" initials="R." surname="Asor">
+            <organization>Attenu</organization>
+          </author>
+          <date day="7" month="December" year="2026"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-asor-wimse-agent-delegation-chain-04"/>
+      </reference>
+      <reference anchor="I-D.reece-wimse-cross-org-delegation" target="https://datatracker.ietf.org/doc/draft-reece-wimse-cross-org-delegation/">
+        <front>
+          <title>Cross-Organizational Delegation for Workload and Agent Identity: Problem Statement and Requirements</title>
+          <author initials="M." surname="Reece"><organization>TowerGuardian Consulting</organization></author>
+          <date month="August" day="31" year="2026"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-reece-wimse-cross-org-delegation-02"/>
+      </reference>
+      <reference anchor="I-D.sweeney-wimse-credential-delegation" target="https://datatracker.ietf.org/doc/draft-sweeney-wimse-credential-delegation/">
+        <front>
+          <title>Credential Delegation Protocol for AI Agents in Multi-System Environments</title>
+          <author initials="K." surname="Sweeney"/>
+          <date month="October" day="30" year="2026"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-sweeney-wimse-credential-delegation-02"/>
+      </reference>
+      <reference anchor="CAMARA-PROPOSAL" target="https://github.com/camaraproject/APIBacklog/issues/330">
+        <front>
+          <title>CarrierAttestation: An API Proposal for Attested Windowed Disclosure</title>
+          <author initials="A." surname="Hassan"><organization>Independent</organization></author>
+          <date year="2026" month="August" day="28"/>
+        </front>
+      </reference>
+      <reference anchor="CAMARA-SIGNING" target="https://github.com/camaraproject/Commonalities/issues/705">
+        <front>
+          <title>Attested responses for CAMARA APIs: signed, nonce-bound, expiring answers; floor menu; range on open responses</title>
+          <author initials="A." surname="Hassan"><organization>Independent</organization></author>
+          <date year="2026" month="September" day="1"/>
+        </front>
+      </reference>
+      <reference anchor="CAMARA-GOVERNANCE" target="https://github.com/camaraproject/Governance/issues/220">
+        <front>
+          <title>Signed answers for CAMARA yes/no APIs: a first case on Tenure and SimSwap /check</title>
+          <author initials="A." surname="Hassan"><organization>Independent</organization></author>
+          <date year="2026" month="November" day="26"/>
+        </front>
+      </reference>
+      <reference anchor="EIDAS" target="https://eur-lex.europa.eu/eli/reg/2014/910/oj">
+        <front>
+          <title>Regulation (EU) No 910/2014 on electronic identification and trust services for electronic transactions in the internal market</title>
+          <author><organization>European Parliament and Council of the European Union</organization></author>
+          <date year="2014" month="July" day="23"/>
+        </front>
+      </reference>
+      <reference anchor="OAUTH-CHARTER" target="https://datatracker.ietf.org/wg/oauth/about/">
+        <front>
+          <title>Web Authorization Protocol (oauth) Working Group Charter</title>
+          <author><organization>IETF</organization></author>
+          <date year="2026" month="June" day="4"/>
+        </front>
+      </reference>
+      <reference anchor="I-D.google-cfrg-libzk" target="https://datatracker.ietf.org/doc/draft-google-cfrg-libzk/">
+        <front>
+          <title>Longfellow ZK</title>
+          <author initials="M." surname="Frigo"><organization>Google</organization></author>
+          <author initials="A." surname="shelat"><organization>Google</organization></author>
+          <date month="September" day="23" year="2026"/>
+        </front>
+        <seriesInfo name="Internet-Draft" value="draft-google-cfrg-libzk-03"/>
+      </reference>
+      <reference anchor="ISO18013-5" target="https://www.iso.org/standard/69084.html">
+        <front>
+          <title>ISO/IEC 18013-5: Personal identification - ISO-compliant driving licence - Part 5: Mobile driving licence (mDL) application</title>
+          <author><organization>International Organization for Standardization</organization></author>
+          <date year="2021"/>
+        </front>
+      </reference>
+      <reference anchor="ICAO9303">
+        <front>
+          <title>ICAO Doc 9303, Machine Readable Travel Documents, Eighth Edition</title>
+          <author><organization>International Civil Aviation Organization</organization></author>
+          <date year="2021"/>
+        </front>
+      </reference>
+      <reference anchor="RWXMAP" target="https://github.com/hamr0/rwxmap">
+        <front>
+          <title>rwxmap: Mechanical r/w/x Classification of OpenAPI Operations</title>
+          <author initials="A." surname="Hassan"><organization>Independent</organization></author>
+          <date year="2026" month="November"/>
+        </front>
+      </reference>
+      <reference anchor="RWXLITE" target="https://github.com/hamr0/rwxlite">
+        <front>
+          <title>rwxlite: A Small r/w/x Classifier for API Operations</title>
+          <author initials="A." surname="Hassan"><organization>Independent</organization></author>
+          <date year="2026" month="November"/>
+        </front>
+      </reference>
+      <reference anchor="BAREGUARD" target="https://github.com/hamr0/bareguard">
+        <front>
+          <title>bareguard</title>
+          <author initials="A." surname="Hassan"><organization>Independent</organization></author>
+          <date year="2026" month="October"/>
+        </front>
+      </reference>
+      <reference anchor="ZKAGENT" target="https://github.com/hamr0/zkagent">
+        <front>
+          <title>zkagent: One Yes/No Answer from a Passport or ID Card Chip</title>
+          <author initials="A." surname="Hassan"><organization>Independent</organization></author>
+          <date year="2026" month="September"/>
+        </front>
+      </reference>
+      <reference anchor="ZK8EEN" target="https://github.com/hamr0/8een">
+        <front>
+          <title>8een: Stateless, One-Bit, Unlinkable Age Verification</title>
+          <author initials="A." surname="Hassan"><organization>Independent</organization></author>
+          <date year="2026" month="July"/>
+        </front>
+      </reference>
+      <reference anchor="MCP" target="https://modelcontextprotocol.io/specification/2026-07-28">
+        <front>
+          <title>Model Context Protocol Specification, Version 2026-07-28</title>
+          <author><organization>Model Context Protocol</organization></author>
+          <date year="2026" month="July" day="28"/>
+        </front>
+      </reference>
+      <reference anchor="WEBMCP" target="https://webmachinelearning.github.io/webmcp/">
+        <front>
+          <title>WebMCP</title>
+          <author><organization>W3C Web Machine Learning Community Group</organization></author>
+          <date year="2026" month="October" day="20"/>
+        </front>
+        <refcontent>Draft Community Group Report</refcontent>
+      </reference>
+      <reference anchor="GITHUB-TOKENS" target="https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens?apiVersion=2026-03-10">
+        <front>
+          <title>Permissions required for fine-grained personal access tokens</title>
+          <author><organization>GitHub</organization></author>
+          <date year="2026" month="October"/>
+        </front>
+        <refcontent>Accessed 22 October 2026</refcontent>
+      </reference>
+      <reference anchor="CLOUDFLARE-TOKENS" target="https://developers.cloudflare.com/fundamentals/api/get-started/create-token/">
+        <front>
+          <title>Create API token</title>
+          <author><organization>Cloudflare</organization></author>
+          <date year="2026" month="April" day="20"/>
+        </front>
+      </reference>
+      <reference anchor="AWS-IAM" target="https://docs.aws.amazon.com/IAM/latest/UserGuide/access_policies_understand-policy-summary-access-level-summaries.html">
+        <front>
+          <title>Access levels in policy summaries</title>
+          <author><organization>Amazon Web Services</organization></author>
+          <date year="2026" month="October"/>
+        </front>
+        <refcontent>Accessed 22 October 2026</refcontent>
+      </reference>
+    </references>
+
+    <section anchor="appendix-a" numbered="true" toc="default">
+      <name>Possible Attestation Issuers</name>
+      <t>
+        This appendix is non-normative. Each direction could fill the role
+        of the Attestation Issuer in some jurisdiction. None does today,
+        and none carries a chain identifier yet. This document does not
+        require or prefer any of them.
+      </t>
+      <t>
+        <strong>A mobile network operator.</strong> Possible checks are: a
+        line with voice and data service, a line held for at least two
+        years, and no SIM swap in the last 90 days. CAMARA has a companion
+        proposal <xref target="CAMARA-PROPOSAL"/> and two proposals on
+        signed answers <xref target="CAMARA-SIGNING"/>
+        <xref target="CAMARA-GOVERNANCE"/>. On 2026-12-25 all are open,
+        and none is accepted. Lacks: CAMARA API answers are not signed.
+      </t>
+      <t>
+        <strong>An accredited CA or a qualified trust service
+        provider.</strong> In Korea, some accredited CAs check the legal
+        identity of people and companies before they issue a certificate.
+        Qualified trust service providers in the EU <xref target="EIDAS"/>
+        may be in a similar position. A possible check is: a verified,
+        real person or company. Lacks: today the user presents a
+        certificate; it would need a service that signs a yes or no for
+        each question. Two limits apply. The CA would see which verifier
+        asks about which person. And the check is about the person who
+        holds the certificate. It does not show that this person controls
+        the agent when the request is sent.
+      </t>
+      <t>
+        <strong>8een.</strong> The holder's wallet makes a zero-knowledge
+        age proof over an ISO/IEC 18013-5 <xref target="ISO18013-5"/>
+        document with the scheme of
+        <xref target="I-D.google-cfrg-libzk"/>, and 8een
+        <xref target="ZK8EEN"/> returns one bit. Its own limit: "No proof
+        from a real phone has ever reached this verifier." Lacks: the
+        verifier checks the proof itself, so no issuer signs an answer.
+      </t>
+      <t>
+        <strong>zkagent.</strong> zkagent <xref target="ZKAGENT"/> reads
+        the chip of a passport or ID card <xref target="ICAO9303"/> on the
+        phone of the holder and returns one bit. It is not zero-knowledge.
+        It shows that the chip data is genuine, not that the person who
+        holds the phone owns the document, and some chips can be cloned.
+        Lacks: its anonymous answer has no signature, and the key of its
+        per-site answer does not come from a configured trust source.
+      </t>
+      <t>
+        <strong>Experience with harnesses.</strong> bareguard, bareloop
+        <eref target="https://github.com/hamr0/bareloop"/>, and bareagent
+        <eref target="https://github.com/hamr0/bareagent"/> are
+        experiments by the author. They are not Attestation Issuers. Each
+        puts the point of control in a different component, and each
+        refuses or admits. This supports the view of the verifier as a
+        role (<xref target="placement"/>).
+      </t>
+    </section>
+
+    <section anchor="vectors" numbered="true" toc="default">
+      <name>Test Vectors</name>
+      <t>
+        This appendix is non-normative. Each vector is a case that a
+        verifier gets wrong if it skips one check. All other parts of each
+        chain and request are valid. V4, V6, V9, and V11 keep their
+        numbers from earlier revisions. The program in
+        <xref target="implementation-status"/> runs each of these vectors.
+        It is one implementation and is not required for conformance.
+      </t>
+      <table>
+        <thead>
+          <tr><th>Vector</th><th>Input</th><th>Expected result</th><th>The mistake it finds</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>V4</td><td>L(0): checks real-person, line-2y. L(1): checks real-person. Valid answers for both checks are available.</td><td>reject: L(1) removes a check (<xref target="attenuation"/>)</td><td>treats the missing check as inherited</td></tr>
+          <tr><td>V6</td><td>L(0): scope booking:read. L(1): scope booking:read, booking:create. L(2): scope booking:read.</td><td>reject: L(1) adds booking:create</td><td>checks only the last pair of links</td></tr>
+          <tr><td>V9</td><td>One link: actionClass r. Request: POST /check to https://api.example.com. The menu has a trusted signature and declares POST /check as r, with iss https://attacker.example.com.</td><td>reject: iss is not the origin, so POST is x (<xref target="declared-menu"/>)</td><td>does not compare iss with the origin</td></tr>
+          <tr><td>V11</td><td>One link: actionClass x, xBudget 2. Four x calls; the fourth sends its own chain identifier.</td><td>admit, admit, reject, reject</td><td>takes the chain identifier from the request</td></tr>
+          <tr><td>V12</td><td>One link: actionClass x, xBudget N-1. N x calls at the same time.</td><td>N-1 admitted, exactly one rejected (<xref target="write-budget"/>)</td><td>checks and increases the count in two steps</td></tr>
+          <tr><td>V13</td><td>One link that names key A. The request is signed with key B.</td><td>reject (<xref target="rfc9421-profile"/>)</td><td>accepts any valid signature</td></tr>
+          <tr><td>V14</td><td>A chain that needs one check. The answer is a signed yes with the right nonce and the identifier of another chain.</td><td>reject (<xref target="answer-content"/>)</td><td>does not compare the chain identifier</td></tr>
+          <tr><td>V15</td><td>One link with no actionClass. A GET, then a PUT. No menu.</td><td>admit, reject (<xref target="action-class-values"/>)</td><td>treats a missing class as no limit</td></tr>
+          <tr><td>V16</td><td>One link: actionClass x. A DELETE whose signature does not cover the method.</td><td>reject (<xref target="rfc9421-profile"/>)</td><td>does not check that the signature covers the method</td></tr>
+          <tr><td>V17</td><td>Two chains whose root links both name key A. The first allows only r and the second allows x. A child link of the first chain is sent under the root of the second.</td><td>reject (<xref target="attenuation"/>)</td><td>does not check the digest of the parent link</td></tr>
+          <tr><td>V18</td><td>One link: actionClass x. Two copies of one signed x call arrive at the same time.</td><td>one admitted, one rejected (<xref target="rfc9421-profile"/>)</td><td>checks and records the nonce in two steps</td></tr>
+          <tr><td>V19</td><td>One link: actionClass x. A signed POST whose signature covers Content-Digest. The content is removed on the way.</td><td>reject (<xref target="rfc9421-profile"/>)</td><td>compares the digest only if there is content</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section anchor="changes-since-04" numbered="true" toc="default">
+      <name>Changes since -04</name>
+      <t>
+        This section will be removed before publication.
+      </t>
+      <ul spacing="normal">
+        <li>
+          <t>
+            Rewrote the document around one aim: slow down unattended
+            automation where it can do harm. Shorter text throughout, and
+            fewer terms.
+          </t>
+        </li>
+        <li>
+          <t>
+            A link that names no class allows only r.
+          </t>
+        </li>
+        <li>
+          <t>
+            Named checks replace the fixed list of conditions
+            (subjectClass, tenureMin, credentialAgeMin, ageMin) and the
+            duration grammar. Who may be an Attestation Issuer is for each
+            jurisdiction.
+          </t>
+        </li>
+        <li>
+          <t>
+            Removed classSource. A trusted menu decides if there is one,
+            else the HTTP method.
+          </t>
+        </li>
+        <li>
+          <t>
+            The Service sets the base floor. Where the base floor and a
+            chain differ, the tighter value applies.
+          </t>
+        </li>
+        <li>
+          <t>
+            Each link names the key of its Delegate, and that key signs
+            the next link or the request. The signature of a link covers
+            its parent, and the signature of a request covers the method,
+            the target, and the content. Earlier revisions did not say
+            this.
+          </t>
+        </li>
+        <li>
+          <t>
+            A verifier rejects a repeated nonce on an x call.
+          </t>
+        </li>
+        <li>
+          <t>
+            In a menu, a tie gives the highest class of the tied keys, and
+            a repeated key or an unknown class makes the menu untrusted.
+            The menu signature algorithm is named Ed25519
+            (<xref target="RFC9864"/>), not EdDSA. An operation whose
+            class depends on its query or content gets the highest class
+            it can have. A request path with a dot segment or a
+            percent-encoded unreserved character is rejected.
+          </t>
+        </li>
+        <li>
+          <t>
+            Links with the same root share one count of admitted calls.
+          </t>
+        </li>
+        <li>
+          <t>
+            A signed answer carries the chain identifier.
+          </t>
+        </li>
+        <li>
+          <t>
+            A verifier accepts only one form of the signature that gives
+            the chain identifier.
+          </t>
+        </li>
+        <li>
+          <t>
+            A verifier can mark a chain as revoked, for itself only.
+          </t>
+        </li>
+        <li>
+          <t>
+            A new grant has a root link that differs from every earlier
+            one.
+          </t>
+        </li>
+        <li>
+          <t>
+            Stated that a counted call stays counted, that counts do not
+            limit value, and that the count is the last step.
+          </t>
+        </li>
+        <li>
+          <t>
+            Removed the agent identifier section, and stated in
+            <xref target="privacy"/> what Services can compare.
+          </t>
+        </li>
+        <li>
+          <t>
+            Added accredited CAs and qualified trust service providers to
+            <xref target="appendix-a"/>.
+          </t>
+        </li>
+        <li>
+          <t>
+            Rewrote V4 and V9, and added V12 to V19.
+          </t>
+        </li>
+        <li>
+          <t>
+            Added an example with the roles (<xref target="example"/>),
+            and stated that the nonce does not stop a second request for
+            the same action.
+          </t>
+        </li>
+        <li>
+          <t>
+            Updated the versions of the cited drafts and the CAMARA
+            status.
+          </t>
+        </li>
+      </ul>
+    </section>
+
+    <section anchor="acknowledgments" numbered="false" toc="default">
+      <name>Acknowledgments</name>
+      <t>
+        The author thanks:
+      </t>
+      <t>
+        Iman Schrock for clarifying the receipts/AEB execution boundary
+        and bypass relationship.
+      </t>
+      <t>
+        Jijie Wei (varwof), who raised the case of enforcement inside a
+        process, and Sangam Das, for the definition of the enforcement
+        boundary and the bypass test. The check per path, the rule that
+        every path crosses a verifier, and the view of the verifier as a
+        role were settled with both on the WIMSE and OAuth lists in
+        September 2026.
+      </t>
+      <t>
+        Sai Manjunath Reddy Katha, for the concurrent case, the limit of
+        counts on value, and the local revoked mark. Jonghak Na, for
+        accredited CAs as Attestation Issuers and for the question of
+        evidence in a dispute.
+      </t>
+    </section>
+  </back>
+</rfc>
