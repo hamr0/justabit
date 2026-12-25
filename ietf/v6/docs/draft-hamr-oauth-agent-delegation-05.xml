@@ -1524,8 +1524,8 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
             The menu signature algorithm is named Ed25519
             (<xref target="RFC9864"/>), not EdDSA. An operation whose
             class depends on its query or content gets the highest class
-            it can have. A request path that can be read in two ways is
-            rejected.
+            it can have. A request path with a dot segment or a
+            percent-encoded unreserved character is rejected.
           </t>
         </li>
         <li>
