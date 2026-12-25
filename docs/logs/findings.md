@@ -14,6 +14,25 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-25 — Handoff trace mail filed; the user's -05 test run confirmed; three older statements corrected
+
+**EVIDENCE**
+
+- Festus Jejelowo sent one more OAuth WG list message on 2026-12-25 (20:41 CET). It is filed in `ietf/v6/docs/oauth-wg-handoff-trace-received-2026-12-25.md`. The body matches the list archive.
+- Festus would record the acting delegate next to the Section 4.5 chain identifier in the handoff trace. A different child link under the same root gives the same chain identifier and a different delegate. A new root grant changes the chain identifier, and the order number stays 42.
+- This agrees with Section 4.5 of `-05`: every link of a chain gives the same chain identifier, and a new root link gives a new one.
+- The message asks no question. No reply was sent.
+- USER RUN: the user ran `node ietf/v6/poc/verifier-check.mjs` on 2026-12-25 and pasted the last lines: `MUTANTS KILLED: 113/113`, `RESULT: 242/242`, `exit 0`. The working tree was main at e2d3b85. `git diff ccc3cc0 e2d3b85 -- ietf/v6/poc` shows no difference. This closes the open point of the earlier entry, which stays as written on its date.
+- Tags v0.17.0 (40d963e) and v0.18.0 (e2d3b85) were created and pushed on 2026-12-25. Both were missing.
+- Live on 2026-12-25: Commonalities issue #705 is open with no labels. Governance issue #220 is open with no comments.
+
+**DECISION**
+
+- Corrected "reviewed by no one" in the PRD (row D6 and Section 8). It was stale because individuals commented on the draft on the OAuth WG list. The working group has not formally reviewed it.
+- Corrected the IETF 127 plan in the PRD (Phase B and key dates). It was stale because the cutoff, the Hackathon and the meeting are past. The user did not attend IETF 127 (user, 2026-12-25). The sentence about the registration fee was removed because the meeting is past.
+- Corrected the Commonalities #705 status in the README. It was stale because a Commonalities codeowner reviewed the issue on 2026-11-23, and Governance issue #220 was opened on 2026-11-26.
+- No change to `-05`.
+
 ## 2026-12-25 — Repeated order (order 42): both replies sent; order identity stays with the service
 
 **EVIDENCE**

@@ -39,9 +39,11 @@ for a companion filing — the CAMARA enhancement as filed today does not yet co
 under the filed scope the aggregator can still read the identifier and the answer.)
 
 > **Status: filed and submitted, not approved or adopted.** CAMARA: APIBacklog issue #330 and
-> PR #331 are filed and open, awaiting Working Group evaluation; the v2 rescope is filed as
-> Commonalities issue #705, open and awaiting a maintainer label, discussed at the 2026-09-03
-> Technical Steering Committee. IETF: `draft-hamr-oauth-agent-delegation-05`
+> PR #331 are filed and open, awaiting Working Group evaluation. The v2 rescope is filed as
+> Commonalities issue #705 and is open. The Technical Steering Committee discussed it on
+> 2026-09-03. A Commonalities codeowner reviewed it on 2026-11-23 and said that response
+> signing is a decision for Governance and the TSC. So it was raised as Governance issue #220
+> on 2026-11-26, which is open. IETF: `draft-hamr-oauth-agent-delegation-05`
 > is submitted and live on the Datatracker as an individual draft — not a working-group
 > document, not adopted. This repo is the staging ground for two tracks: **CAMARA**
 > (operator/attestation side) and **IETF** (agent/delegation side).
