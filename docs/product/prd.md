@@ -90,7 +90,7 @@ links to it and stays the contract.
 | D3 | **Agent/delegation proposal** — agent/delegation side only, targets the IETF OAuth WG. Now versioned per project like CAMARA: v1 is the frozen record of `-00` as posted 2026-08-31; v2 is the frozen record of `-01`, SUBMITTED and posted 2026-09-02 (expires 2027-03-06): all four scope items and Appendix A direction 4 drafted; two review rounds run and their findings fixed; the PoC catch-up done; author-tools and idnits both ran clean on the submitted bytes; v3 is the frozen record of `-02`, SUBMITTED and posted 2026-09-20 (expires 23 March 2027; Datatracker: 2027-03-24): the Verifier Placement rewrite (boundary as a role, per effect-capable path, plus the system-wide closure/anti-bypass invariant) done, then reduced 2592 -> 1695 lines per reduction-plan-02.md, all 28 plan rows closed 2026-09-18, byte-identical to the posted bytes. v4 is the frozen record of `-03`, opened 2026-10-22, SUBMITTED and posted 2026-10-22 (Datatracker submission 170776, 37 pages, 13022 words; expires 25 April 2027, per the posted text; byte-identical to the posted bytes): r/w/x redefined to the chmod reading and DELETE defaulted to x, per `ietf/v4/docs/change-plan-03.md`. v5 is the frozen record of `-04`, opened 2026-11-09, SUBMITTED and posted 2026-11-15 (Datatracker submission 172386, 38 pages, 13600 words; expires 19 May 2027, per the posted text; byte-identical to the posted bytes): x broadened to the rwxmap D137 test, QUERY defaults to r, and rwxmap 0.11.0 + rwxlite 0.3.1 figures from exam #6, per `ietf/v5/docs/change-plan-04.md`; posted before `/branch-review`, which is still owed. v6 is the frozen record of `-05`, opened 2026-12-23, SUBMITTED and posted 2026-12-25 (Datatracker submission 174973, 28 pages, 9456 words; expires 28 June 2027, per the posted text; byte-identical to the posted bytes): scope simplified and rules changed per `ietf/v6/docs/change-plan-05.md`, with a test program in `ietf/v6/poc/`. | `ietf/v1/docs/ietf-agent-delegation.md` (v1); `ietf/v2/docs/draft-hamr-oauth-agent-delegation-01.xml` (v2, posted); `ietf/v3/docs/draft-hamr-oauth-agent-delegation-02.xml` (v3, posted); `ietf/v4/docs/draft-hamr-oauth-agent-delegation-03.xml` (v4, posted); `ietf/v5/docs/draft-hamr-oauth-agent-delegation-04.xml` (v5, posted); `ietf/v6/docs/draft-hamr-oauth-agent-delegation-05.xml` (v6, posted) | IETF (OAuth WG); supersedes `docs/archive/aaif-agent-auth.md`, retained only as a dated, superseded record of the earlier AAIF-targeted text |
 | D4 | **PoC** — Mode A demo, 4 assertions, mock + Orange backends | `camara/v1/poc/` | WG readers, demo audiences |
 | D5 | Sustained WG presence (meetings, mailing lists, PR responses) | calendars, minutes | CAMARA anti-staleness rules |
-| D6 | **IETF submission artifact** — posted 31 August 2026 as `draft-hassan-oauth-agent-delegation-00`, then re-posted the same day as `draft-hamr-oauth-agent-delegation-00` (https://datatracker.ietf.org/doc/draft-hamr-oauth-agent-delegation/), `Replaces` pointing at the `-hassan-` draft, which is now Datatracker state `repl`/Replaced (stays posted, un-deleted, until its own 4 March 2027 expiry); the live document is now revision `-05`, posted 2026-12-25, which expires 28 June 2027; an individual submission, NOT adopted by the OAuth WG, and reviewed by no one — posting confers a timestamp and visibility, not standing; submission is not adoption, adoption is not publication | `ietf/v1/docs/draft-hamr-oauth-agent-delegation-00.xml` | IETF (OAuth WG) |
+| D6 | **IETF submission artifact** — posted 31 August 2026 as `draft-hassan-oauth-agent-delegation-00`, then re-posted the same day as `draft-hamr-oauth-agent-delegation-00` (https://datatracker.ietf.org/doc/draft-hamr-oauth-agent-delegation/), `Replaces` pointing at the `-hassan-` draft, which is now Datatracker state `repl`/Replaced (stays posted, un-deleted, until its own 4 March 2027 expiry); the live document is now revision `-05`, posted 2026-12-25, which expires 28 June 2027; an individual submission, NOT adopted by the OAuth WG; individuals commented on it on the OAuth WG list, but the working group has not formally reviewed it — posting confers a timestamp and visibility, not standing; submission is not adoption, adoption is not publication | `ietf/v1/docs/draft-hamr-oauth-agent-delegation-00.xml` | IETF (OAuth WG) |
 
 Supporting artifacts (not documents): `camara/v1/spec/carrier-attestation.yaml` stays an
 illustrative OpenAPI sketch (non-normative); `README.md` is the adopter-facing
@@ -808,10 +808,10 @@ Phase B  (re-homed from AAIF, 2026-08-25) Draft the agent/
          `draft-<lastname>-<wg>-<topic>-00`) → SUBMITTED 31 August
          2026 as `draft-hassan-oauth-agent-delegation-00`, then
          re-posted same-day as `draft-hamr-oauth-agent-delegation-00`
-         (author's own surname mismatch is deliberate, §9) → attend
-         the IETF 127 Hackathon, 14–15 Nov 2026 (free, non-members
-         welcome) → IETF 127 meeting, 14–20 Nov 2026, San
-         Francisco. Target WG: OAuth (automated-agent-
+         (author's own surname mismatch is deliberate, §9). The IETF
+         127 Hackathon (14–15 Nov 2026) and meeting (14–20 Nov 2026,
+         San Francisco) are past; the author did not attend. Target
+         WG: OAuth (automated-agent-
          authorization work item); CATALIST as a fallback routing
          venue. D3 (`ietf/v1/docs/ietf-agent-delegation.md`) is
          drafted and IS `draft-hamr-oauth-agent-delegation-00`,
@@ -966,13 +966,10 @@ be repeated.
   day as `draft-hamr-oauth-agent-delegation-00` (a posted I-D cannot be
   renamed; a new `-00` with `Replaces` set is the only route, and it
   creates two documents — §9). The live document is now revision
-  `-05`, posted 2026-12-25, which expires 28 June 2027 per the posted text — the IETF 127
-  I-D submission cutoff, 2 November 2026 23:59 UTC, is noted for context
-  only and is not a pending deadline for this draft. IETF 127 Hackathon
-  **14–15 November 2026** (free, open to non-members, needs only a free
-  Datatracker account); IETF 127 meeting 14–20 November 2026, San
-  Francisco. Main-meeting registration fee COULD NOT BE VERIFIED — left
-  unstated, not guessed. **Prior art, load-bearing:**
+  `-05`, posted 2026-12-25, which expires 28 June 2027 per the posted
+  text. The IETF 127 I-D submission cutoff (2 November 2026, 23:59 UTC),
+  Hackathon (14–15 November 2026) and meeting (14–20 November 2026, San
+  Francisco) are past. The author did not attend. **Prior art, load-bearing:**
   `draft-klrc-aiagent-auth-03` (6 July 2026, expires 7 Jan 2027,
   https://datatracker.ietf.org/doc/draft-klrc-aiagent-auth/) — six authors
   from Defakto Security, AWS, Zscaler, Ping Identity, OpenAI and Okta,
@@ -1015,11 +1012,13 @@ we manage here:
    agent-delegation-00` was SUBMITTED 31 August 2026, then re-posted the
    same day as `draft-hamr-oauth-agent-delegation-00` — but posting an
    I-D confers a timestamp and visibility, not standing: it is an
-   individual submission, reviewed by no one, with no formal standing in
-   the IETF process. The remaining risk is sustained mailing-list
-   participation and WG meeting presence over multiple IETF cycles, and
-   the draft (`-05`) expires 28 June 2027 unless refreshed by a -06; keep it
-   modular (summary / proposal / seam sections survive any format).
+   individual submission. Individuals commented on it on the OAuth WG
+   list, but the working group has not formally reviewed it, and it has
+   no formal standing in the IETF process. The remaining risk is
+   sustained mailing-list participation and WG meeting presence over
+   multiple IETF cycles, and the draft (`-05`) expires 28 June 2027
+   unless refreshed by a -06; keep it modular (summary / proposal / seam
+   sections survive any format).
 4. **Scope leak from Mode B enthusiasm** — the no-go list (§5.5) is the
    guard; PoC reviews check against it.
 5. **DECIDED (user's call, findings 2026-08-31): kyc-match has no
@@ -1065,6 +1064,7 @@ The full rationale for every decision lives in `docs/logs/findings.md`; this tab
 
 | Date | Decision | Status | Where |
 |---|---|---|---|
+| 2026-12-25 | Handoff trace mail from Festus filed (not answered, it asks no question); the user's `-05` test run confirmed (113/113 mutants, 242/242, exit 0); tags v0.17.0 and v0.18.0 created and pushed; three stale statements corrected (IETF review status, IETF 127, Commonalities #705 status); no change to `-05` | active | [findings.md](../logs/findings.md#2026-12-25--handoff-trace-mail-filed-the-users--05-test-run-confirmed-three-older-statements-corrected) |
 | 2026-12-25 | Repeated order (order 42): both replies sent; order identity stays with the service; no change to -05; one run with xBudget 1 is a possible item for -06, not decided | active | [findings.md](../logs/findings.md#2026-12-25--repeated-order-order-42-both-replies-sent-order-identity-stays-with-the-service) |
 | 2026-12-25 | IETF -05 announced on the OAuth WG list; two replies on the repeated order received and filed; no decision yet, the reply is open | active | [findings.md](../logs/findings.md#2026-12-25---05-announced-on-the-oauth-wg-list-two-replies-on-the-repeated-order-received) |
 | 2026-12-25 | IETF -05 SUBMITTED and posted 2026-12-25 (Datatracker submission 174973, 28 pages, 9456 words; expires 28 June 2027 per the posted text; idnits and idnits3 0 errors, 0 warnings); the archive XML is byte-identical to the repo's; `/branch-review` and the merge (PR #46) came before the submission; `ietf/v6` frozen | active | [findings.md](../logs/findings.md#2026-12-25---05-submitted-and-posted-posted-bytes-match-the-repo-ietfv6-frozen) |
