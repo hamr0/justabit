@@ -14,6 +14,19 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-25 — IETF -05: the test program does not check the base floor; one claim corrected
+
+### Evidence
+
+- Second `/branch-review`, at `93d3bff`. `verifier.mjs` checks the values of the
+  floor in each link, but not the values of the base floor.
+- Reproduced on a copy of the program: a base floor with `xBudget: "one"`,
+  `xBudget: NaN`, a misspelled member (`xbudget`) or an unknown member admits
+  three x calls in a row.
+- So "The program already did all three", in the entry below, is right for the
+  floor of a link and not right for the base floor.
+- This review changes no draft text and no code. The gap is open.
+
 ## 2026-12-25 — IETF -05: branch review ready; six text changes; 38 new test cases and 20 new mutants
 
 ### Evidence
