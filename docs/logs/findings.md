@@ -33,8 +33,10 @@ observed record, so nothing gets re-tried or re-argued from memory.
 - Order states stay with the service. No citation of another draft is promised.
 - List of changes for `-06`:
   1. The sentence above: decided.
-  2. One run with xBudget 1 in Section 2.1: possible, not decided.
+  2. One run with xBudget 1 in Section 2.1 (asked by Festus on 2026-12-25): dropped (user, 2026-12-26). Why: the sentence above closes the gap, and a second run makes the example longer. The reply to Festus of 2026-12-25 promised nothing.
   3. The fix-ledger items on `ietf/v6/poc/verifier.mjs`: wait for `ietf/v7`.
+  4. The text on accredited CAs in Korea (Appendix A): waiting. The `-05` post asked Jonghak Na if it is right; no answer yet.
+- No other change to the draft, the example or the test program is open now.
 
 ---
 
