@@ -200,8 +200,18 @@ pair('ECDSA root, high s', '2:high s', (bad) =>
   single(request(chain([{ half: bad ? 'high' : 'low' }], ecRoot)), { roots: [ecRoot.publicKey] }));
 pair('link signed by wrong key', '2:link signature', (bad) =>
   single(request(chain([{}, { to: B, by: bad ? stranger : A }]), { key: B })));
+pair('third link signed by wrong key', '2:link signature', (bad) =>
+  single(request(chain([{}, { to: B }, { to: C, by: bad ? stranger : B }]), { key: C })));
+// Another second link, by the same signer, to the same key: only the digest differs.
+pair('parent digest of the third link', '2:parent digest', (bad) => {
+  const [top, middle, leaf] = chain([{}, { to: B }, { to: C, exp: NOW + 100 }]);
+  const other = link(A, top, { to: B, exp: NOW + 3000 });
+  return single(request([top, bad ? other : middle, leaf], { key: C }));
+});
 pair('request signature expired', '3:signature expired', (bad) =>
   single(request(one(), { expires: bad ? NOW - 1 : NOW + 60 })));
+pair('request signature expires now', '3:signature expired', (bad) =>
+  single(request(one(), { expires: bad ? NOW : NOW + 1 })));
 pair('content changed', '3:content digest', (bad) => {
   const req = post(one(), { body: 'pay 1' });
   if (bad) req.body = Buffer.from('pay 9');
@@ -211,9 +221,24 @@ for (const name of ['agent-delegation', '@target-uri', 'content-digest']) {
   pair(`${name} not covered`, `3:not covered: ${name}`, (bad) =>
     single(post(one(), { body: 'pay 1', omit: bad ? [name] : [] })));
 }
+pair('content-digest not covered on PUT', '3:not covered: content-digest', (bad) =>
+  single(request(one(), { method: 'PUT', body: 'pay 1', omit: bad ? ['content-digest'] : [] })));
 pair('wrong tag', '3:not exactly one signature with the tag', (bad) => single(request(one(), { tag: bad ? 'other' : 'agent-delegation' })));
 pair('link expired', '4:link expired', (bad) => single(request(one({ exp: bad ? NOW - 1 : NOW + 3600 }))));
+pair('link expires now', '4:link expired', (bad) => single(request(one({ exp: bad ? NOW : NOW + 1 }))));
 const two = (first, second) => single(request(chain([first, { to: B, ...second }]), { key: B }));
+// Step 4 rejects before step 5 sees that the child also expires later than its parent.
+pair('parent expired, child not', '4:link expired', (bad) => two({ exp: bad ? NOW - 1 : NOW + 100 }, { exp: NOW + 100 }));
+// The narrower name stays in the child's scope, so that step 10 cannot reject for step 5.
+const widerName = (id, name) => pair(id, '5:scope wider', (bad) => two(
+  { scope: ['booking:read', 'booking:create'] }, { scope: ['booking:read', ...(bad ? [name] : [])] }));
+widerName('child scope in other case', 'BOOKING:CREATE');
+widerName('child scope longer than the parent name', 'booking:read:all');
+pair('third link scope wider than its parent', '5:scope wider', (bad) => single(request(chain([
+  { scope: ['booking:read', 'booking:create'] },
+  { to: B, scope: ['booking:read'] },
+  { to: C, scope: ['booking:read', ...(bad ? ['booking:create'] : [])] },
+]), { key: C })));
 pair('child expires later', '5:expiry later', (bad) => two({ exp: NOW + 100 }, { exp: bad ? NOW + 200 : NOW + 100 }));
 pair('child class higher', '5:class higher', (bad) =>
   two({ floor: { actionClass: 'w' } }, { floor: { actionClass: bad ? 'x' : 'w' } }));
@@ -221,6 +246,15 @@ pair('child count higher', '5:count higher', (bad) =>
   two({ floor: { actionClass: 'x', xBudget: 1 } }, { floor: { actionClass: 'x', xBudget: bad ? 2 : 1 } }));
 pair('child leaves out count', '5:count left out', (bad) =>
   two({ floor: { actionClass: 'x', xBudget: 1 } }, { floor: { actionClass: 'x', ...(bad ? {} : { xBudget: 1 }) } }));
+pair('child class limits the call', '9:class', (bad) => single(post(chain([
+  {}, { to: B, floor: { actionClass: bad ? 'r' : 'x' } },
+]), { key: B })));
+pair('check added by the child', '8:answer result no', (bad) => single(
+  request(chain([{}, { to: B, floor: checked('real-person') }]), { key: B }),
+  { answer: answers({ over: { result: bad ? 'no' : 'yes' } }) }));
+pair('second check fails', '8:answer result no', (bad) => single(
+  request(one({ floor: checked('real-person', 'line-2y') })),
+  { answer: (id, name) => answers({ over: { result: bad && name === 'line-2y' ? 'no' : 'yes' } })(id, name) }));
 pair('unknown floor member', '6:floor member', (bad) =>
   single(request(one({ floor: { actionClass: 'x', ...(bad ? { maxValue: 5 } : {}) } }))));
 pair('unknown check', '6:unknown check', (bad) =>
@@ -235,6 +269,10 @@ pair('base floor tighter: check', '8:answer result no', (bad) => single(request(
   { baseFloor: { checks: ['real-person'] }, answer: answers({ over: { result: bad ? 'no' : 'yes' } }) }));
 pair('chain revoked', '7:revoked', (bad) => {
   const links = one();
+  return single(request(links), { revoked: new Set(bad ? [chainId(links)] : []) });
+});
+pair('chain revoked, class r', '7:revoked', (bad) => {
+  const links = one({ floor: { actionClass: 'r' } });
   return single(request(links), { revoked: new Set(bad ? [chainId(links)] : []) });
 });
 
@@ -257,6 +295,10 @@ answerCase('answer: extra header member', '8:answer signature',
 answerCase('answer: key twice in the header', '8:answer signature',
   { header: '{"alg":"EdDSA","alg":"Ed25519","kid":"issuer-1"}' });
 answerCase('answer: encoding not canonical', '8:answer signature', { token: otherSpelling });
+pair('answer: no nonce on either side', '8:answer nonce', (bad) => {
+  const without = async (id, name) => ({ token: (await answers({ over: { nonce: undefined } })(id, name)).token });
+  return single(request(one({ floor: checked('real-person') })), { answer: bad ? without : answers() });
+});
 
 // Class, replay, scope, count.
 pair('class above limit', '9:class', (bad) => single(post(one({ floor: { actionClass: bad ? 'r' : 'x' } }))));
@@ -289,6 +331,19 @@ pair('a call with no limit is not counted', ['ok', '11:count'], (bad) => {
   return { requests: [bad ? post(limited, { key: C }) : post(open, { key: B }), post(limited, { key: C })] };
 });
 
+pair('count of r calls', ['ok', '11:count'], (bad) => {
+  const links = one({ floor: { actionClass: 'x', rBudget: bad ? 1 : 2 } });
+  return { requests: [request(links), request(links)] };
+});
+pair('count of zero', '11:count', (bad) =>
+  single(post(one({ floor: { actionClass: 'x', xBudget: bad ? 0 : 1 } }))));
+// One x and one w call use up their own counts; only a second w call is refused.
+pair('each class has its own count', ['ok', 'ok', '11:count'], (bad) => {
+  const links = one({ floor: { actionClass: 'x', xBudget: 1, wBudget: 1 } });
+  return { requests: [post(links), request(links, { method: 'PUT' }),
+    request(links, { method: bad ? 'PUT' : 'GET' })] };
+});
+
 // The menu and the method.
 const menuCase = (id, path, badMenu, goodMenu, method = 'POST') => pair(id, '9:class', (bad) =>
   single(request(one({ floor: { actionClass: 'r' } }), { method, path: bad ? path[0] : path[1] }),
@@ -309,6 +364,8 @@ menuCase('menu: key twice', ['/check', '/check'],
   checkMenu);
 menuCase('menu: unknown class', ['/check', '/check'],
   menu({ 'GET /other': 'z', 'POST /check': 'r' }), menu({ 'GET /other': 'r', 'POST /check': 'r' }));
+menuCase('menu: iss is a prefix of the origin', ['/check', '/check'],
+  menu({ 'POST /check': 'r' }, { iss: 'https://api.example' }), checkMenu);
 add('method: QUERY is r', 'ok', () => single(request(one({ floor: {} }), { method: 'QUERY' })));
 pair('method: unknown is x', '9:class', (bad) =>
   single(request(one({ floor: { actionClass: bad ? 'w' : 'x' } }), { method: 'FROB' })));
@@ -318,6 +375,7 @@ const pathCase = (id, expected, path, good) => pair(id, expected, (bad) =>
   single(request(one(), { path: bad ? path : good })));
 pathCase('path: encoded dot segment', '9:percent-encoded unreserved character', '/a/%2e%2e/b', '/a/b');
 pathCase('path: plain dot segment', '9:dot segment', '/a/../b', '/a/b');
+pathCase('path: single dot segment', '9:dot segment', '/a/./b', '/a/b');
 pathCase('path: encoded letter', '9:percent-encoded unreserved character', '/%64elete', '/delete');
 add('path: encoded reserved character', 'ok', () => single(request(one(), { path: '/a%2Fb' })));
 const urlCase = (id, url) => pair(id, '3:url', (bad) =>
@@ -502,6 +560,10 @@ const mutants = [
   ['2 high s accepted', ['ECDSA root, high s'], off("need(algorithm(rootKey)")],
   ['2 root with parent', ['root has a parent'], off('need(root.parent')],
   ['2 link signature', ['link signed by wrong key'], off('need(signatureOk(links[i - 1].key')],
+  ['2 link signature of the first pair only', ['third link signed by wrong key'],
+    ['need(signatureOk(links[i - 1].key', 'need(i > 1 || signatureOk(links[i - 1].key']],
+  ['2 parent digest of the first pair only', ['parent digest of the third link'],
+    ['need(links[i].parent ===', 'need(i > 1 || links[i].parent ===']],
   ['3 lenient field parser', ['signature field with more text'], ['if (!match) return null;', 'if (!match) break;']],
   ['3 labels not compared', ['signature with no input'], off('need(labels(inputs)')],
   ['3 tag not looked at', ['wrong tag', 'two signatures, one with our tag'],
@@ -510,6 +572,11 @@ const mutants = [
   ['3 component twice', ['component twice'], off('need(new Set(components)')],
   ['3 parameters not required', ['no nonce parameter'], off('need(pairs.length')],
   ['3 expiry', ['request signature expired'], off('need(now < params')],
+  ['3 expiry allows the last second', ['request signature expires now'],
+    ["need(now < params.get('expires')", "need(now <= params.get('expires')"]],
+  ['3 digest need not be covered except on POST', ['content-digest not covered on PUT'],
+    ["...(request.body?.length ? ['content-digest'] : []),",
+      "...(request.body?.length && request.method === 'POST' ? ['content-digest'] : []),"]],
   ['3 alg', ['alg does not match key'], off("need(params.get('alg')")],
   ['3 required components not checked', ['agent-delegation not covered', '@target-uri not covered',
     'content-digest not covered', 'V16'], off('need(components.includes(name)')],
@@ -524,12 +591,27 @@ const mutants = [
   ['3 URL: any character', ['url: backslash', 'url: tab'], ['[\\x21-\\x5b\\x5d-\\x7e]+', '[^]+']],
   ['3 URL: user information', ['url: user information'], ['|[A-Za-z0-9._-]+)', '|[A-Za-z0-9._@-]+)']],
   ['4 link expiry', ['link expired'], off('need(links.every((link) => now')],
+  ['4 link expiry allows the last second', ['link expires now'],
+    ['links.every((link) => now < link.exp)', 'links.every((link) => now <= link.exp)']],
+  // Reason only: step 5 keeps a child's expiry at or before its parent's.
+  ['4 expiry of the last link only', ['parent expired, child not'],
+    ['links.every((link) => now < link.exp)', 'now < last.exp']],
   ['5 scope', ['V6'], off('need(c.scope')],
+  ['5 scope compared without case', ['child scope in other case'],
+    ['c.scope.every((s) => p.scope.includes(s))',
+      'c.scope.every((s) => p.scope.some((t) => t.toLowerCase() === s.toLowerCase()))']],
+  ['5 scope compared by prefix', ['child scope longer than the parent name'],
+    ['c.scope.every((s) => p.scope.includes(s))', 'c.scope.every((s) => p.scope.some((t) => s.startsWith(t)))']],
+  ['5 compared with the root', ['third link scope wider than its parent'],
+    ['const [p, c] = [links[child - 1], links[child]];', 'const [p, c] = [links[0], links[child]];']],
   ['5 class', ['child class higher'], off('need(rank(c.floor)')],
   ['5 expiry', ['child expires later'], off('need(c.exp')],
   ['5 count left out', ['child leaves out count'], off('need(p.floor[b] === undefined || c.floor[b] !==')],
   ['5 count higher', ['child count higher'], off('need(p.floor[b] === undefined || !(')],
   ['5 checks', ['V4'], off("need((p.floor.checks ?? []).every(")],
+  ['6 class from the root', ['child class limits the call'], ['rank(last.floor));', 'rank(root.floor));']],
+  ['6 checks from the root', ['check added by the child'],
+    ['...(last.floor.checks ?? [])]', '...(root.floor.checks ?? [])]']],
   ['6 unknown floor member', ['unknown floor member'], off('need(links.every((link) => Object')],
   ['6 unknown check', ['unknown check'], off('need([...checks]'),
     ['issuers.get(kid)', 'issuers?.get(kid)']], // so the next step can still run
@@ -537,6 +619,8 @@ const mutants = [
   ['6 base count ignored', ['base floor tighter: count'], ['base[`${cls}Budget`] ?? Infinity', 'Infinity']],
   ['6 base checks ignored', ['base floor tighter: check'], ['...(base.checks ?? []), ', '']],
   ['7 revoked mark', ['chain revoked'], off('need(!config.revoked')],
+  ['7 revoked mark for x only', ['chain revoked, class r'],
+    ['need(!config.revoked.has(chain)', "need(last.floor.actionClass !== 'x' || !config.revoked.has(chain)"]],
   ['7 chain id from last link', ['siblings share the count'],
     ['const chain = sha256(root.signature);', 'const chain = sha256(last.signature);']],
   ['JWS signature not verified', ['answer: untrusted issuer', 'menu: untrusted signer'],
@@ -553,18 +637,28 @@ const mutants = [
   ['8 unknown member accepted', ['answer: extra member'], off('need(Object.keys(a)')],
   ['8 check name', ['answer: other check name'], off('need(a.check')],
   ['8 nonce', ['answer: wrong nonce'], off("need(typeof expected")],
+  ['8 no nonce accepted', ['answer: no nonce on either side'],
+    ["typeof expected === 'string' && a.nonce === expected", 'a.nonce === expected']],
   ['8 expiry', ['answer: expired', 'answer: no expiry'], off('need(Number.isSafeInteger(a.exp)')],
   ['8 result', ['answer: no', 'answer: refused'], off("need(a.result")],
   ['8 refused counts as yes', ['answer: refused'], ["a.result === 'yes'", "a.result !== 'no'"]],
+  ['8 result of the first check only', ['second check fails'],
+    ["need(a.result === 'yes'", "need(name !== [...checks][0] || a.result === 'yes'"]],
+  ['8 first check only', ['second check fails'],
+    ['for (const name of checks) {', 'for (const name of [...checks].slice(0, 1)) {']],
   ['9 class limit', ['class above limit'], off('need(RANK.get(cls)')],
   ['9 no replay rule', ['nonce repeated on x', 'nonce repeated on r'], off('need(await state.see')],
   ['9 replay rule for x only', ['nonce repeated on r'], ['need(await state.see(nonce)', "need(cls !== 'x' || await state.see(nonce)"]],
   ['9 QUERY not r', ['method: QUERY is r'], [", ['QUERY', 'r']", '']],
   ['9 unknown method is w', ['method: unknown is x'], ["get(method) ?? 'x'", "get(method) ?? 'w'"]],
   ['9 dot segment accepted', ['path: plain dot segment'], off('need(!dots')],
+  ['9 single dot segment accepted', ['path: single dot segment'],
+    ["segment === '.' || segment === '..'", "segment === '..'"]],
   ['9 encoded unreserved accepted', ['path: encoded dot segment', 'path: encoded letter'], off('need(!encoded')],
   ['9 every encoding refused', ['path: encoded reserved character'], ['UNRESERVED.test(c)', 'true']],
   ['9 menu key twice trusted', ['menu: key twice'], [' && jws.unique', '']],
+  ['9 menu iss by prefix', ['menu: iss is a prefix of the origin'],
+    ['jws.payload.iss === url.origin', 'url.origin.startsWith(jws.payload.iss)']],
   ['9 menu unknown class trusted', ['menu: unknown class'],
     [' && Object.values(jws.payload.menu).every((cls) => RANK.has(cls))', '']],
   ['9 tie gives the method default', ['menu: tie of two x keys', 'menu: tie takes the highest'],
@@ -579,6 +673,10 @@ const mutants = [
   ['11 counted with no limit', ['a call with no limit is not counted control'],
     ['if (max !== Infinity) {', '{']],
   ['11 count ignored', ['V11', 'siblings share the count'], off('need(await state.take')],
+  ['11 one count for all classes', ['each class has its own count control'],
+    ['state.take(`${chain} ${cls}`', 'state.take(`${chain}`']],
+  ['11 r count ignored', ['count of r calls'], ['const max = limit(cls);', "const max = cls === 'r' ? Infinity : limit(cls);"]],
+  ['11 zero means no count', ['count of zero'], ['const max = limit(cls);', 'const max = limit(cls) || Infinity;']],
   ['rejections differ', ['rejections identical'], ['return REJECTED;', 'return { ok: false, detail: error.message };']],
 ];
 
@@ -631,8 +729,8 @@ async function runMutant(dir, index, [, mustFail, ...edits]) {
   }
 }
 
-const EXPECTED_CASES = 179;
-const EXPECTED_MUTANTS = 88;
+const EXPECTED_CASES = 217;
+const EXPECTED_MUTANTS = 108;
 const { check, conclude } = makeHarness({ field: 'ok', okWord: 'ADMIT' });
 
 for (const r of await runAll(real)) {
