@@ -14,6 +14,39 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-25 — IETF -05: example with the roles added; the nonce does not stop a repeated order; third full read
+
+### Decision
+
+- The user approved a new Section 2.1, "An Example": a table that shows who has
+  each role when an agent buys shares through a broker, and the steps of one
+  order. Reason: the roles and the two nonces were clear only when they were
+  explained with a real case. The other section numbers do not change.
+- Section 11, "Replay", now states a limit: the nonce stops a copy of a signed
+  request, not a second request for the same action. The Service has to recognize
+  a repeated action. No new rule.
+- The full read after this change gave two small corrections. Section 2: an
+  answer is also bound to a chain, as Section 6.1 already requires. Appendix A:
+  the check of a CA is about the person who holds the certificate. The old text
+  said that it "shows who holds the certificate", but a yes does not show who.
+- Two sentences in Section 2.1 go beyond the text that the user approved: the
+  customer's key is one that the verifier trusts, and no Attestation Issuer gives
+  this answer today.
+
+### Evidence
+
+- Thomas Madaras's mail and the user's reply:
+  `ietf/v5/docs/oauth-wg-madaras-repeated-order-thread-2026-12-25.md`.
+  CORRECTED there: the user's earlier mail of the same day said that a hash of
+  the signed request "identifies one order"; it identifies one signed request.
+- The example was run through the unchanged `ietf/v6/poc/verifier.mjs` with a
+  script outside the repo, exit 0: first order admitted, copy rejected (nonce
+  seen), same order signed again admitted, third signing rejected (count), issuer
+  asked once. Controls: a signed no is rejected, and a link that allows only r is
+  rejected.
+- xmllint exit 0; no dangling, duplicate or uncited reference (exit 0). The test
+  program is not changed and was not run again.
+
 ## 2026-12-25 — IETF: who signs the evidence of an order; reply sent; -05 dated 25 December, no rule changed
 
 ### Evidence

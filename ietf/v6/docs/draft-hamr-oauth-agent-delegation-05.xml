@@ -164,8 +164,8 @@
         <dt>Attestation Issuer:</dt>
         <dd>
           A party that answers a named check with a signed yes, no, or
-          refusal, bound to a nonce and an expiry. Each jurisdiction or
-          deployment decides who may be one.
+          refusal, bound to a nonce, a chain, and an expiry. Each
+          jurisdiction or deployment decides who may be one.
         </dd>
         <dt>Trust source:</dt>
         <dd>
@@ -182,6 +182,76 @@
           The set of capabilities that a link grants.
         </dd>
       </dl>
+
+      <section anchor="example" numbered="true" toc="default">
+        <name>An Example</name>
+        <t>
+          This section is non-normative. A customer lets an agent buy
+          shares through a broker. The roles are:
+        </t>
+        <table>
+          <thead>
+            <tr><th>Role</th><th>In this example</th><th>What it does</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Delegator</td><td>The customer</td><td>Signs the link for the agent</td></tr>
+            <tr><td>Delegate</td><td>The agent</td><td>Signs each order</td></tr>
+            <tr><td>Service</td><td>The broker</td><td>Runs the API and executes the order</td></tr>
+            <tr><td>Verifier</td><td>The broker, or a gateway in front of its API</td><td>Checks the chain and the order, then admits or refuses it</td></tr>
+            <tr><td>Attestation Issuer</td><td>For example an accredited CA or a mobile network operator</td><td>Signs yes or no about the customer, and does not see the order</td></tr>
+          </tbody>
+        </table>
+        <ol spacing="normal" type="1">
+          <li>
+            <t>
+              The customer signs a link, with a key that the verifier
+              trusts. The link names the agent's key. Its scope covers
+              orders, it allows x calls with xBudget 2, it needs the check
+              real-person, and it expires at the end of the day.
+            </t>
+          </li>
+          <li>
+            <t>
+              The agent signs the order "buy 10 shares" and sends it with
+              the chain.
+            </t>
+          </li>
+          <li>
+            <t>
+              The verifier checks the chain and the signature of the
+              order. It makes a nonce and gets a signed yes for
+              real-person. It can use this answer for later orders on the
+              chain until the answer expires.
+            </t>
+          </li>
+          <li>
+            <t>
+              The order is an x call. The link allows x and the count is
+              not reached, so the verifier admits the order and the broker
+              executes it.
+            </t>
+          </li>
+          <li>
+            <t>
+              A copy of the signed order arrives. The verifier rejects it,
+              because it has seen the nonce of that order before.
+            </t>
+          </li>
+          <li>
+            <t>
+              The agent did not get the response and signs the same order
+              again. This is a new call, and it uses the second of the two
+              x calls. The broker has to recognize the repeated order, for
+              example by an order number in the content.
+            </t>
+          </li>
+        </ol>
+        <t>
+          No Attestation Issuer gives this answer today
+          (<xref target="appendix-a"/>).
+        </t>
+      </section>
+
     </section>
 
     <section anchor="chain" numbered="true" toc="default">
@@ -918,7 +988,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
             again until its signature expires. The nonce rule in
             <xref target="rfc9421-profile"/> stops this for x calls at one
             verifier. Verifiers that share no state do not share their
-            lists of nonces.
+            lists of nonces. The nonce stops a copy of a signed request,
+            not a second request for the same action. The Service has to
+            recognize a repeated action (<xref target="example"/>).
           </t>
         </li>
         <li>
@@ -1321,9 +1393,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         real person or company. Lacks: today the user presents a
         certificate; it would need a service that signs a yes or no for
         each question. Two limits apply. The CA would see which verifier
-        asks about which person. And the check shows who holds the
-        certificate, not that this person controls the agent when the
-        request is sent.
+        asks about which person. And the check is about the person who
+        holds the certificate. It does not show that this person controls
+        the agent when the request is sent.
       </t>
       <t>
         <strong>8een.</strong> The holder's wallet makes a zero-knowledge
@@ -1494,6 +1566,13 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <li>
           <t>
             Rewrote V4 and V9, and added V12 to V19.
+          </t>
+        </li>
+        <li>
+          <t>
+            Added an example with the roles (<xref target="example"/>),
+            and stated that the nonce does not stop a second request for
+            the same action.
           </t>
         </li>
         <li>
