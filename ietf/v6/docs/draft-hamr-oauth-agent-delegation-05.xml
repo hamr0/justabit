@@ -14,7 +14,7 @@
         <email>avoidaccess@msn.com</email>
       </address>
     </author>
-    <date year="2026" month="December" day="23"/>
+    <date year="2026" month="December" day="25"/>
     <area>Security</area>
     <workgroup>Web Authorization Protocol</workgroup>
     <keyword>OAuth</keyword>
@@ -1309,7 +1309,7 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         years, and no SIM swap in the last 90 days. CAMARA has a companion
         proposal <xref target="CAMARA-PROPOSAL"/> and two proposals on
         signed answers <xref target="CAMARA-SIGNING"/>
-        <xref target="CAMARA-GOVERNANCE"/>. On 2026-12-23 all are open,
+        <xref target="CAMARA-GOVERNANCE"/>. On 2026-12-25 all are open,
         and none is accepted. Lacks: CAMARA API answers are not signed.
       </t>
       <t>

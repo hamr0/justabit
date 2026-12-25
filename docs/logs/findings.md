@@ -14,6 +14,30 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-25 — IETF: who signs the evidence of an order; reply sent; -05 dated 25 December, no rule changed
+
+### Evidence
+
+- Four list messages: `ietf/v5/docs/oauth-wg-evidence-signers-thread-2026-12-25.md`.
+  Jonghak Na and Thomas Madaras agree that each party signs what it did or saw,
+  and that all statements refer to the same signed order request.
+- The user's reply is in the list archive and matches the approved text:
+  https://mailarchive.ietf.org/arch/msg/oauth/yRjr1nT2kIwfDA7oXMuynedZQT8/
+- The reply of 2026-12-23 to Jonghak
+  (`ietf/v5/docs/oauth-wg-jonghak-agent-signature-reply-sent-2026-12-23.md`) was
+  not found in the list archive on 2026-12-24 and 2026-12-25. The user says that
+  it was sent. The new reply says the same on the list.
+- Checked on 2026-12-25: every cited Internet-Draft is at its latest revision,
+  and the three CAMARA issues in Appendix A are open.
+
+### Decision
+
+- No rule in -05 changes. Section 3.2 already requires the agent to sign every
+  request that carries a chain; execution, settlement and partial fills belong in
+  the receipt format or in the use case.
+- The user will submit -05 on 2026-12-25. The date of the draft is 25 December
+  2026, and the CAMARA status in Appendix A has the same date.
+
 ## 2026-12-23 — IETF: Thomas Madaras agrees with the evidence split; no reply now; no change to -05
 
 ### Evidence
