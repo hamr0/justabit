@@ -33,6 +33,11 @@ export const sha256 = (data, encoding = 'base64url') => createHash('sha256').upd
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const isStrings = (v) => Array.isArray(v) && v.every((s) => typeof s === 'string');
 const header = (request, name) => (Object.hasOwn(request.headers, name) ? request.headers[name] : undefined);
+// The values of a floor's members, for a link floor and for the base floor.
+const floorValues = (floor) =>
+  (floor.actionClass === undefined || RANK.has(floor.actionClass)) &&
+  BUDGETS.every((b) => floor[b] === undefined || (Number.isSafeInteger(floor[b]) && floor[b] >= 0)) &&
+  (floor.checks === undefined || isStrings(floor.checks));
 
 // Decode only the one canonical spelling of a byte string.
 function strict(text, encoding) {
@@ -103,11 +108,7 @@ function readLink(bytes) {
   need(noKeyTwice(text, link), 1, 'link key twice');
   need(Object.keys(link).every((k) => LINK_MEMBERS.has(k)), 1, 'link member');
   need(isStrings(link.scope) && isObject(link.floor) && Number.isSafeInteger(link.exp), 1, 'link types');
-  const { floor } = link;
-  need(
-    (floor.actionClass === undefined || RANK.has(floor.actionClass)) &&
-    BUDGETS.every((b) => floor[b] === undefined || (Number.isSafeInteger(floor[b]) && floor[b] >= 0)) &&
-    (floor.checks === undefined || isStrings(floor.checks)), 1, 'floor types');
+  need(floorValues(link.floor), 1, 'floor types');
   const key = parseKey(link.key);
   need(key, 1, 'link key');
   return { ...link, key, bytes, signed: Buffer.from(parts[0]), signature };
@@ -249,10 +250,12 @@ async function steps(request, config, state) {
   // Step 1: read the links.
   const field = header(request, 'agent-delegation');
   need(typeof field === 'string', 1, 'no chain');
-  const members = field.split(',').map((m) => m.replace(/^[ \t]+|[ \t]+$/g, ''));
+  const members = field.split(',');
   need(members.length <= config.maxLinks, 1, 'chain too long');
   const links = members.map((member) => {
-    const bytes = /^:[A-Za-z0-9+/=]*:$/.test(member) && strict(member.slice(1, -1), 'base64');
+    // One anchored match: trimming spaces on its own takes quadratic time.
+    const form = /^[ \t]*:([A-Za-z0-9+/=]*):[ \t]*$/.exec(member);
+    const bytes = form && strict(form[1], 'base64');
     need(bytes, 1, 'field form');
     return readLink(bytes);
   });
@@ -292,6 +295,8 @@ async function steps(request, config, state) {
   // Step 6: combine with the base floor.
   need(links.every((link) => Object.keys(link.floor).every((m) => FLOOR_MEMBERS.has(m))), 6, 'floor member');
   const base = config.baseFloor;
+  need(isObject(base) && floorValues(base), 6, 'base floor types');
+  need(Object.keys(base).every((m) => FLOOR_MEMBERS.has(m)), 6, 'base floor member');
   const allowed = Math.min(RANK.get(base.actionClass ?? 'x'), rank(last.floor));
   const limit = (cls) => Math.min(base[`${cls}Budget`] ?? Infinity, last.floor[`${cls}Budget`] ?? Infinity);
   const checks = new Set([...(base.checks ?? []), ...(last.floor.checks ?? [])]);

@@ -276,6 +276,23 @@ pair('chain revoked, class r', '7:revoked', (bad) => {
   return single(request(links), { revoked: new Set(bad ? [chainId(links)] : []) });
 });
 
+// The base floor is checked like a link floor. One x call: the good form admits it.
+const baseCase = (id, expected, bad, good) => pair(`base floor: ${id}`, expected, (faulty) =>
+  single(post(one()), { baseFloor: faulty ? bad : good }));
+const badValue = (id, bad, good) => baseCase(id, '6:base floor types', bad, good);
+badValue('unknown class', { actionClass: 'q' }, { actionClass: 'x' });
+badValue('null class', { actionClass: null }, { actionClass: 'x' });
+badValue('count is a string', { xBudget: 'one' }, { xBudget: 1 });
+badValue('count is NaN', { xBudget: NaN }, { xBudget: 1 });
+badValue('count is a fraction', { xBudget: 1.5 }, { xBudget: 1 });
+badValue('count is negative', { xBudget: -1 }, { xBudget: 1 });
+badValue('checks is not a list', { checks: 'real-person' }, { checks: ['real-person'] });
+badValue('check name is not a string', { checks: [5] }, { checks: ['real-person'] });
+// An array, not null: without the check, null throws instead of being admitted.
+badValue('not an object', [], {});
+baseCase('misspelled member', '6:base floor member', { xbudget: 1 }, { xBudget: 1 });
+baseCase('unknown member', '6:base floor member', { maxValue: 5 }, {});
+
 // The signed answer.
 const answerCase = (id, expected, options) => pair(id, expected, (bad) =>
   single(request(one({ floor: checked('real-person') })), { answer: answers(bad ? options : {}) }));
@@ -408,6 +425,12 @@ const changedHeader = (id, expected, change) => pair(id, expected, (bad) => {
 // Spelled wrongly before signing, so that only the parser can object.
 pair('field: not a byte sequence', '1:field form', (bad) =>
   single(request(one(), { spell: bad ? (text) => `x${text.slice(1)}` : same })));
+// A field a sender can make long. CPU time, not wall time: the machine may be busy.
+const SPACES = ' '.repeat(32_000);
+pair('field: many spaces inside a member', '1:field form', (bad) => ({
+  ...single(request(one(), { spell: bad ? () => `a${SPACES}x` : (text) => `${SPACES}\t${text}\t${SPACES}` })),
+  cpuMs: 400,
+}));
 changedHeader('signature labels differ', '3:signature labels', (h) => {
   h.signature = h.signature.replace('sig1=', 'sig2=');
 });
@@ -481,14 +504,17 @@ async function rfcExample(V) {
 // ---- running ---------------------------------------------------------------
 
 async function runCase(V, { build }, responses) {
-  const { requests, config: over, concurrent } = build();
+  const { requests, config: over, concurrent, cpuMs = Infinity } = build();
   const cfg = config(over);
   const state = V.makeState();
   const send = async (req) => {
     let why = 'no reason logged';
+    const start = process.cpuUsage();
     const response = await V.verify(req, { ...cfg, log: (step, reason) => { why = `${step}:${reason}`; } }, state);
+    const { user, system } = process.cpuUsage(start);
     if (!response.ok) responses.push(response);
-    return response.ok ? 'ok' : why;
+    const got = response.ok ? 'ok' : why;
+    return (user + system) / 1000 > cpuMs ? `${got} over the CPU limit` : got;
   };
   if (concurrent) return (await Promise.all(requests.map(send))).sort();
   const got = [];
@@ -545,7 +571,10 @@ const mutants = [
     ["if (components.includes('content-digest'))", 'if (request.body?.length)']],
 
   ['1 no maximum length', ['chain too long'], off('need(members.length')],
-  ['1 field form', ['field: not a byte sequence'], ['/^:[A-Za-z0-9+/=]*:$/.test(member) && ', '']],
+  ['1 field form', ['field: not a byte sequence'],
+    ["const bytes = form && strict(form[1], 'base64');", "const bytes = strict(member.trim().slice(1, -1), 'base64');"]],
+  ['1 spaces trimmed in quadratic time', ['field: many spaces inside a member'],
+    ["field.split(',');", "field.split(',').map((m) => m.replace(/^[ \\t]+|[ \\t]+$/g, ''));"]],
   ['1 any link encoding', ['link: encoding not canonical'],
     ["parts.map((part) => strict(part, 'base64url'))", "parts.map((part) => Buffer.from(part, 'base64url'))"]],
   ['1 link form', ['link: three parts'], off('need(parts.length')],
@@ -554,7 +583,7 @@ const mutants = [
     ['/"[^"\\\\]*(?:\\\\.[^"\\\\]*)*"(\\s*:)?/g', '/"(\\s*:)/g']],
   ['1 unknown link member', ['link: unknown member'], off('need(Object.keys(link)')],
   ['1 link types', ['link: exp not an integer'], off('need(isStrings(link.scope)')],
-  ['1 floor types', ['link: count not an integer'], off('need(\n    (floor.actionClass')],
+  ['1 floor types', ['link: count not an integer'], off('need(floorValues(link.floor)')],
   ['2 root key from the message', ['root not trusted'],
     ['config.roots.find(', '[...config.roots, root.key].find('], off('need(rootKey')],
   ['2 high s accepted', ['ECDSA root, high s'], off("need(algorithm(rootKey)")],
@@ -613,6 +642,15 @@ const mutants = [
   ['6 checks from the root', ['check added by the child'],
     ['...(last.floor.checks ?? [])]', '...(root.floor.checks ?? [])]']],
   ['6 unknown floor member', ['unknown floor member'], off('need(links.every((link) => Object')],
+  ['6 base floor types', ['base floor: count is a string', 'base floor: count is NaN'],
+    off('need(isObject(base) && floorValues(base)')],
+  ['6 base floor values not looked at', ['base floor: unknown class', 'base floor: null class',
+    'base floor: count is a string', 'base floor: count is NaN', 'base floor: count is a fraction',
+    'base floor: count is negative', 'base floor: checks is not a list', 'base floor: check name is not a string'],
+  ['isObject(base) && floorValues(base)', 'isObject(base)']],
+  ['6 base floor need not be an object', ['base floor: not an object'], ['isObject(base) && ', '']],
+  ['6 unknown base floor member', ['base floor: misspelled member', 'base floor: unknown member'],
+    off('need(Object.keys(base)')],
   ['6 unknown check', ['unknown check'], off('need([...checks]'),
     ['issuers.get(kid)', 'issuers?.get(kid)']], // so the next step can still run
   ['6 base class ignored', ['base floor tighter: class'], ["RANK.get(base.actionClass ?? 'x')", "RANK.get('x')"]],
@@ -729,8 +767,8 @@ async function runMutant(dir, index, [, mustFail, ...edits]) {
   }
 }
 
-const EXPECTED_CASES = 217;
-const EXPECTED_MUTANTS = 108;
+const EXPECTED_CASES = 241;
+const EXPECTED_MUTANTS = 113;
 const { check, conclude } = makeHarness({ field: 'ok', okWord: 'ADMIT' });
 
 for (const r of await runAll(real)) {
