@@ -41,7 +41,7 @@ under the filed scope the aggregator can still read the identifier and the answe
 > **Status: filed and submitted, not approved or adopted.** CAMARA: APIBacklog issue #330 and
 > PR #331 are filed and open, awaiting Working Group evaluation; the v2 rescope is filed as
 > Commonalities issue #705, open and awaiting a maintainer label, discussed at the 2026-09-03
-> Technical Steering Committee. IETF: `draft-hamr-oauth-agent-delegation-04`
+> Technical Steering Committee. IETF: `draft-hamr-oauth-agent-delegation-05`
 > is submitted and live on the Datatracker as an individual draft — not a working-group
 > document, not adopted. This repo is the staging ground for two tracks: **CAMARA**
 > (operator/attestation side) and **IETF** (agent/delegation side).
@@ -233,10 +233,14 @@ ietf/v5/docs/       FROZEN record of -04, SUBMITTED and posted
                     rwxlite 0.3.1 figures from exam #6; change-plan-04.md
                     is the approved plan; the -04 XML is byte-identical
                     to the posted bytes; -04 still cites ietf/v4/poc
-ietf/v6/docs/       WORKING copy of -05, NOT submitted: opened 2026-12-23;
-                    change-plan-05.md is the approved plan
-ietf/v6/poc/        the -05 test program (verifier.mjs and
-                    verifier-check.mjs); -05 cites it, with camara/v2/poc
+ietf/v6/docs/       FROZEN record of -05, SUBMITTED and posted
+                    2026-12-25 (expires 28 June 2027): simplified scope,
+                    four rule changes; change-plan-05.md is the approved
+                    plan; the -05 XML is byte-identical to the posted
+                    bytes
+ietf/v6/poc/        FROZEN with -05: the -05 test program (verifier.mjs
+                    and verifier-check.mjs); -05 cites it, with
+                    camara/v2/poc
 ```
 
 ## The two tracks
@@ -254,8 +258,8 @@ Each track cites the other as its counterpart; neither depends on the other's ap
   `ietf/v2/docs/`; v3 `-02` SUBMITTED and posted 2026-09-20, expires
   23 March 2027, at `ietf/v3/docs/`; v4 `-03` SUBMITTED and posted 2026-10-22,
   expires 25 April 2027, at `ietf/v4/docs/`; v5 `-04` SUBMITTED and posted
-  2026-11-15, expires 19 May 2027, at `ietf/v5/docs/`; v6 `-05` working copy,
-  NOT submitted, at `ietf/v6/docs/`). What the
+  2026-11-15, expires 19 May 2027, at `ietf/v5/docs/`; v6 `-05` SUBMITTED and posted
+  2026-12-25, expires 28 June 2027, at `ietf/v6/docs/`). What the
   agent carries and how permissions flow: floor-gated SIM attestation, scoped monotone
   delegations, presentment via RFC 9421. The OAuth Working Group (`oauth@ietf.org`) is
   the target.

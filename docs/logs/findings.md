@@ -14,6 +14,24 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-25 — -05 SUBMITTED and posted; posted bytes match the repo; ietf/v6 frozen
+
+**EVIDENCE**
+
+1. User, 2026-12-25: "posted". The user submitted -05.
+2. Datatracker submission API, read 2026-12-25 about 20:00 CET: submission 174973, rev 05, state `posted`, submission date 2026-12-25, document date 2026-12-25, 28 pages, 9456 words. -04 had 38 pages and 13600 words. The document API still showed rev 04 at that time; it lags after a posting.
+3. Datatracker submission checks on 174973: idnits passed, 0 errors, 0 warnings, "No nits found"; idnits3 passed, 0 errors, 0 warnings, with the known SUBMISSION_TYPE_UNEXPECTED comment. These are the only idnits record for -05. The user gave no separate author-tools output.
+4. The posted XML at `https://www.ietf.org/archive/id/draft-hamr-oauth-agent-delegation-05.xml` was compared with `ietf/v6/docs/draft-hamr-oauth-agent-delegation-05.xml`: `cmp` exit 0; SHA-256 `13f7eda58b11ddf30742dece07b1fd6b7f125e82ef03b55a545281329ee468f7`. The posted text reads "25 December 2026" and "Expires: 28 June 2027".
+5. Order of events: `/branch-review` gave ready at `ccc3cc0` (third round); pull request #46 was merged into main (`d7fc934`, admin override because of the one-approval rule); then the submission. This time the review and the merge came before the submission.
+6. The user has not yet pasted the output of their own run of `ietf/v6/poc/verifier-check.mjs` at 241 cases and 113 mutants. The last runs were by the main session and by the review worker (242/242 and 113/113, exit 0).
+
+**DECISION**
+
+1. `ietf/v6` (docs and poc) is now the FROZEN record of -05. The XML is byte-identical to the posted bytes.
+2. A new revision opens `ietf/v7`. The open notes on `verifier.mjs` in the local fix ledger are for that revision.
+
+---
+
 ## 2026-12-25 — IETF -05: the test program checks the base floor, and long spaces are no longer slow
 
 ### Evidence
