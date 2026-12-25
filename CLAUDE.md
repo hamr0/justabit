@@ -239,7 +239,7 @@ ietf/v6/docs/      WORKING copy of -05, NOT submitted: opened 2026-12-23
                    changed; change-plan-05.md is the approved plan
                    (simplified scope, four rule changes)
 ietf/v6/poc/       the -05 test program: verifier.mjs and
-                   verifier-check.mjs (217 cases, 108 mutants,
+                   verifier-check.mjs (241 cases, 113 mutants,
                    2026-12-25); new code, not a copy of v4; -05
                    cites it, with camara/v2/poc
 .claude/           local session context (gitignored — never publish)

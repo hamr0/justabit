@@ -14,6 +14,33 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-25 — IETF -05: the test program checks the base floor, and long spaces are no longer slow
+
+### Evidence
+
+- The second `/branch-review` (at `93d3bff`, verdict ready) found two medium
+  gaps in `ietf/v6/poc/verifier.mjs`. The draft text was correct.
+- Base floor: its values and members were not checked. The program now uses one
+  check for the floor of a link and for the base floor. It rejects a base floor
+  that is not an object, that has an invalid value, or that has an unknown member.
+- Long spaces: the removal of spaces around each chain member took quadratic
+  time (16,000 spaces: 0.6 s of processor time) before any signature was
+  checked. One anchored match replaces it. On 29 odd inputs and 300,000 random
+  inputs, the old and the new code gave the same result (run by the worker).
+- 24 new cases and 5 new mutants. With the old program, the 12 new bad cases
+  fail and all other cases pass (229 of 241, exit 1).
+- With the new program: 241 cases, 113 of 113 mutants killed, exit 0, run by
+  the main session. The 29 independent mutants all fail a named case (run by
+  the worker).
+
+### Decision
+
+- The user chose to correct the program before the submission of -05, and not
+  after it. Section 10 of the draft has the new numbers. No rule changed.
+- Open: the narrowing check compares lists of checks and of capabilities in
+  quadratic time. It runs after the signatures. Two links with a 16 KiB list
+  took about 9 ms, so it stays as it is.
+
 ## 2026-12-25 — IETF -05: the test program does not check the base floor; one claim corrected
 
 ### Evidence

@@ -922,7 +922,7 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <xref target="vectors"/>. For each vector that is rejected, it
         also runs the same request without the fault, which must be
         admitted. It then breaks the checks, one at a time, to show that a
-        case fails. All 217 cases passed, and all 108 broken versions were
+        case fails. All 241 cases passed, and all 113 broken versions were
         found, on 2026-12-25. It runs in one process, with no HTTP server
         and no real Attestation Issuer.
       </t>
