@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.18.1 — 2026-12-26
+
+- **OAuth WG correspondence filed** in `ietf/v6/docs/` (PR #48, PR #49):
+  the thread with Iman Schrock, Festus Jejelowo and Thomas Madaras on the
+  handoff of order 42 and an unknown outcome. Six messages, five received
+  and one sent.
+- **Change list for IETF `-06` started.** One sentence on an unknown
+  outcome goes after step 6 of the example in Section 2.1. `-06` is not
+  opened until there are enough changes. `-05` and its test program are
+  unchanged.
+- **The user's own run of the `-05` test program is recorded:** 242/242,
+  113 of 113 broken versions found, exit 0.
+- **Stale statements corrected.** PRD: individuals commented on the IETF
+  draft on the list, but the working group has not formally reviewed it;
+  IETF 127 is past, and the author did not attend. README: Commonalities
+  #705 was reviewed on 2026-11-23, and response signing was raised as
+  Governance issue #220.
+- Tags v0.17.0 and v0.18.0, which were missing, were created on
+  2026-12-25.
+- Known limit: `/self-review` and `/branch-review` did not run on these
+  documents.
+
 ## 0.18.0 — 2026-12-25
 
 - **IETF `-05` SUBMITTED and posted 2026-12-25** (Datatracker submission
