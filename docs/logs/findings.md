@@ -14,6 +14,58 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-25 — Repeated order (order 42): both replies sent; order identity stays with the service
+
+**EVIDENCE**
+
+- Three list messages filed in `ietf/v6/docs/oauth-wg-repeated-order-thread-2026-12-25.md`: two replies sent, one message received from Festus. The user confirmed "sent as is".
+- Iman asked what the order service uses to see a second request as a retry, and what it does if the quantity changes under the same order ID.
+- Festus asked for a run in Section 2.1 with xBudget set to 1.
+
+**DECISION** (what the sent replies say)
+
+- The order number in the content stays the same.
+- A changed quantity under the same number is for the service (a conflict).
+- A second request is a new x call and uses the count. So asking for the status (an r call) comes first.
+- The draft stops at admitting or refusing the call.
+- No change to -05 (posted and frozen). No added example and no citation is promised.
+- A possible item for -06, not decided: one run with xBudget 1 in Section 2.1.
+
+---
+
+## 2026-12-25 — -05 announced on the OAuth WG list; two replies on the repeated order received
+
+**EVIDENCE**
+
+1. The -05 post went to the OAuth WG list on 2026-12-25. Its premise is authentication by default, authorization as needed. It shows the role table of Section 2.1. It asks questions to Jonghak Na, Thomas Madaras and Sai Manjunath Reddy Katha. Record: `ietf/v6/docs/oauth-wg-post-sent-2026-12-25.md`.
+2. Two replies on the repeated order were received the same day. Record: `ietf/v6/docs/oauth-wg-repeated-order-replies-received-2026-12-25.md`.
+3. Iman Schrock asks which field stays the same when a replacement agent signs order 42 again, and what the service does if the quantity changes under the same order ID. Iman points to `draft-schrock-agent-operation-continuity`.
+4. Festus answers: keep the buyer's order ID stable, return the recorded status, and answer a changed quantity with a conflict.
+
+**DECISION**
+
+None yet. The reply is open.
+
+---
+
+## 2026-12-25 — -05 SUBMITTED and posted; posted bytes match the repo; ietf/v6 frozen
+
+**EVIDENCE**
+
+1. User, 2026-12-25: "posted". The user submitted -05.
+2. Datatracker submission API, read 2026-12-25 about 20:00 CET: submission 174973, rev 05, state `posted`, submission date 2026-12-25, document date 2026-12-25, 28 pages, 9456 words. -04 had 38 pages and 13600 words. The document API still showed rev 04 at that time; it lags after a posting.
+3. Datatracker submission checks on 174973: idnits passed, 0 errors, 0 warnings, "No nits found"; idnits3 passed, 0 errors, 0 warnings, with the known SUBMISSION_TYPE_UNEXPECTED comment. These are the only idnits record for -05. The user gave no separate author-tools output.
+4. The posted XML at `https://www.ietf.org/archive/id/draft-hamr-oauth-agent-delegation-05.xml` was compared with `ietf/v6/docs/draft-hamr-oauth-agent-delegation-05.xml`: `cmp` exit 0; SHA-256 `13f7eda58b11ddf30742dece07b1fd6b7f125e82ef03b55a545281329ee468f7`. The posted text reads "25 December 2026" and "Expires: 28 June 2027".
+5. Order of events: `/branch-review` gave ready at `ccc3cc0` (third round); pull request #46 was merged into main (`d7fc934`, admin override because of the one-approval rule); then the submission. This time the review and the merge came before the submission.
+6. The user has not yet pasted the output of their own run of `ietf/v6/poc/verifier-check.mjs` at 241 cases and 113 mutants. The last runs were by the main session and by the review worker (242/242 and 113/113, exit 0).
+
+**DECISION**
+
+1. `ietf/v6` (docs and poc) is now the FROZEN record of -05. The XML is byte-identical to the posted bytes.
+2. A new revision opens `ietf/v7`. The open notes on `verifier.mjs` in the local fix ledger are for that revision.
+
+---
+
 ## 2026-12-25 — IETF -05: the test program checks the base floor, and long spaces are no longer slow
 
 ### Evidence

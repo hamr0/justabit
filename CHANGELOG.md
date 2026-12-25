@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.18.0 — 2026-12-25
+
+- **IETF `-05` SUBMITTED and posted 2026-12-25** (Datatracker submission
+  174973, 28 pages, 9456 words; expires 28 June 2027). idnits and idnits3
+  give 0 errors and 0 warnings. The posted XML is byte-identical to
+  `ietf/v6/docs/`, and `ietf/v6` is frozen as the record of `-05`.
+  `/branch-review` (ready at `ccc3cc0`) and the merge (PR #46) came
+  before the submission.
+- **Rewritten around one aim:** slow down unattended automation where it
+  can do harm, with an accountable person or organization behind it.
+  Authentication is the default, and authorization is added as needed.
+  The text has 28 pages; `-04` had 38. Section 2.1 is a new example that
+  shows who has each role.
+- **Rule changes.** A link that names no class allows only r. Named
+  checks on the person replace the fixed axes, and who may be an
+  Attestation Issuer is for each jurisdiction. classSource is removed: a
+  trusted menu decides, else the HTTP method. The Service sets the base
+  floor.
+- **Gaps of `-04` closed.** Each link names the key of its Delegate, and
+  that key signs the next link or the request. The request signature
+  covers the chain, the method, the target and the content. A signed
+  answer carries the chain identifier. Only one form of the root
+  signature is accepted. A repeated nonce on an x call is rejected.
+- **New test program in `ietf/v6/poc`:** `verifier.mjs` runs the 11
+  verification steps. `verifier-check.mjs` has 241 cases and finds all
+  113 broken versions of the program. It runs in one process, with no
+  HTTP server and no real Attestation Issuer.
+- **OAuth WG correspondence filed** in `ietf/v5/docs/` and
+  `ietf/v6/docs/`: Sai Manjunath Reddy Katha (TARA), Jonghak Na, Thomas
+  Madaras, the `-05` post, and the thread with Iman Schrock and Festus
+  Jejelowo on a repeated order. The two messages to Daniel Hill
+  (Arcaeon) are filed without the private messages they answer.
+- **PRD:** the purpose of the IETF track is stated (§1.1), and the
+  present-tense expiry of `-00` is corrected to that of `-05`.
+- The IETF `-04` posting (2026-11-15) and the freeze of `ietf/v5` were
+  recorded on 2026-11-21, before 0.17.0, and its entry did not say so.
+- Known limits: the notes on `verifier.mjs` that did not block the review
+  are open for `ietf/v7`. `/branch-review` did not run on the documents
+  committed after the posting.
+
 ## 0.17.0 — 2026-11-26
 
 - **CAMARA v3 proposal, re-based on the Sync26 releases** (PR #43).
