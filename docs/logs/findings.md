@@ -14,6 +14,45 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-25 — IETF -05: branch review ready; six text changes; 38 new test cases and 20 new mutants
+
+### Evidence
+
+- `/branch-review` at `b475456` (level medium): ready, no Critical or High
+  finding. All suites exit 0; no real secret in the history of all branches.
+- The verifier code was correct, but 20 of the reviewer's 29 own mutants passed
+  the 179 cases. Examples: the narrower class of a child link ignored; one count
+  for all classes. The main session reproduced the result.
+- After the new tests: 217 cases, 108 of 108 mutants killed, exit 0, run by the
+  main session on 2026-12-25. `verifier.mjs` is not changed. Not yet run by the
+  user at these counts.
+- One new mutant ("expiry of the last link only") changes only the reason of the
+  rejection, because step 5 already keeps the expiry of a child at or before that
+  of its parent.
+- Reproduced: with a menu that says `POST /reports/{id}` is r, the path
+  `/reports/..%2Fpayments` is admitted as r.
+
+### Decision
+
+The user approved the new tests and these changes to the draft:
+
+- Section 11, "Menus": a segment such as "..%2Fpayments" gets the class of the
+  menu parameter. A Service that decodes %2F should reject such a path. This is a
+  stated limit, not a new rule, because some APIs need %2F.
+- Section 8, step 9: names the exact path rule of Section 5.2.
+- Section 3.2: a signature that lacks a required parameter is rejected.
+- Section 3.4: a link with a missing or invalid expiry has expired. Section 4.1:
+  a floor with an invalid value is rejected. The program already did all three.
+- Section 2: the verifier is a role, not a component.
+- Appendix C: the menu algorithm is named Ed25519, not EdDSA.
+- Steps 3 and 6 name the new rules. This goes beyond the approved text, and the
+  user was told.
+
+Not changed: "accredited CAs" in Korea (Appendix A). Korea ended its old
+accredited system in December 2020; Jonghak Na can confirm the term in the review
+of -05. Left in the fix ledger: the verifier does not use the last value of a
+repeated signature label, as RFC 9651 says; this gives no new authority.
+
 ## 2026-12-25 — IETF -05: example with the roles added; the nonce does not stop a repeated order; third full read
 
 ### Decision

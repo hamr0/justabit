@@ -147,7 +147,8 @@
         </dd>
         <dt>Verifier:</dt>
         <dd>
-          The component that admits or refuses a request.
+          The role that admits or refuses a request
+          (<xref target="placement"/>).
         </dd>
         <dt>Floor:</dt>
         <dd>
@@ -303,13 +304,14 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           choose another.
         </t>
         <t>
-          A verifier MUST reject a request whose signature has expired. It
-          MUST reject an x call whose nonce it has already seen before
-          that expiry, and SHOULD do the same for other calls. It MUST
-          check and record the nonce in the same step, so that two copies
-          sent at the same time cannot both be admitted. It keeps each
-          nonce until the signature expires, so it SHOULD set a maximum
-          time between <tt>created</tt> and <tt>expires</tt>.
+          A verifier MUST reject a request whose signature lacks a
+          required parameter or has expired. It MUST reject an x call
+          whose nonce it has already seen before that expiry, and SHOULD
+          do the same for other calls. It MUST check and record the nonce
+          in the same step, so that two copies sent at the same time
+          cannot both be admitted. It keeps each nonce until the signature
+          expires, so it SHOULD set a maximum time between
+          <tt>created</tt> and <tt>expires</tt>.
         </t>
         <t>
           The nonce of this signature binds one HTTP message. The nonce of
@@ -374,8 +376,8 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           A verifier MUST check these rules for every pair of links, and
           MUST reject the whole chain if one rule fails. It MUST have a
           maximum chain length and MUST reject a longer chain before it
-          evaluates any link. To widen a grant, the Delegator starts a new
-          chain.
+          evaluates any link. A link with a missing or invalid expiry has
+          expired. To widen a grant, the Delegator starts a new chain.
         </t>
       </section>
 
@@ -397,7 +399,8 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <t>
           A floor has five members, all optional: actionClass, rBudget,
           wBudget, xBudget, and checks. A verifier MUST reject a floor
-          that has any other member.
+          that has any other member, or an invalid value, such as an
+          unknown class or a negative count.
         </t>
         <t>
           Where the base floor and the chain differ, the tighter value
@@ -766,8 +769,8 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <li>
           <t>
             Verify the request signature with the key named in L(n), and
-            check what it covers, its expiry, and the digest of the
-            content (<xref target="rfc9421-profile"/>).
+            check what it covers, its parameters, its expiry, and the
+            digest of the content (<xref target="rfc9421-profile"/>).
           </t>
         </li>
         <li>
@@ -784,8 +787,9 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <li>
           <t>
             Combine the chain with the base floor
-            (<xref target="tighten-only"/>). Reject a floor member or a
-            check that the verifier does not know.
+            (<xref target="tighten-only"/>). Reject a floor that has an
+            unknown member or an invalid value, and a check that the
+            verifier does not know.
           </t>
         </li>
         <li>
@@ -808,12 +812,12 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         </li>
         <li>
           <t>
-            Reject if the path can be read in two ways
-            (<xref target="declared-menu"/>). Find the class of the call
-            (<xref target="action-class"/>). Reject if it is higher than
-            the class allowed. Then check and record the nonce of the
-            request signature in one step. Reject if the call is x and the
-            nonce was seen before.
+            Reject a path that has a dot segment or a percent-encoded
+            unreserved character (<xref target="declared-menu"/>). Find
+            the class of the call (<xref target="action-class"/>). Reject
+            if it is higher than the class allowed. Then check and record
+            the nonce of the request signature in one step. Reject if the
+            call is x and the nonce was seen before.
           </t>
         </li>
         <li>
@@ -918,8 +922,8 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
         <xref target="vectors"/>. For each vector that is rejected, it
         also runs the same request without the fault, which must be
         admitted. It then breaks the checks, one at a time, to show that a
-        case fails. All 179 cases passed, and all 88 broken versions were
-        found, on 2026-12-23. It runs in one process, with no HTTP server
+        case fails. All 217 cases passed, and all 108 broken versions were
+        found, on 2026-12-25. It runs in one process, with no HTTP server
         and no real Attestation Issuer.
       </t>
       <t>
@@ -1048,7 +1052,11 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
             operation under two paths, for example with and without a
             slash at the end, or with %2F read as a slash, only a path
             that the menu names gets its class from the menu. The other
-            path gets the method default, which can be looser.
+            path gets the method default, which can be looser. The reverse
+            can also happen. A segment such as "..%2Fpayments" matches a
+            parameter of the menu and gets its class, although a Service
+            that decodes %2F can run another operation. Such a Service
+            should reject these paths.
           </t>
         </li>
         <li>
@@ -1513,9 +1521,11 @@ Agent-Delegation: :BASE64-ENCODED-L0:, :BASE64-ENCODED-L1:
           <t>
             In a menu, a tie gives the highest class of the tied keys, and
             a repeated key or an unknown class makes the menu untrusted.
-            An operation whose class depends on its query or content gets
-            the highest class it can have. A request path that can be read
-            in two ways is rejected.
+            The menu signature algorithm is named Ed25519
+            (<xref target="RFC9864"/>), not EdDSA. An operation whose
+            class depends on its query or content gets the highest class
+            it can have. A request path that can be read in two ways is
+            rejected.
           </t>
         </li>
         <li>
