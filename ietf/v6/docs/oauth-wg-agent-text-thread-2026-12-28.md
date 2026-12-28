@@ -1,9 +1,9 @@
 # Text from an agent is not authority: OAuth WG messages of 28 and 29 December 2026
 
-> Eighteen OAuth WG list messages, taken from the list archive on 2026-12-28 (messages 1 to 11) and 2026-12-29 (messages 12 to 18). They follow `oauth-wg-korea-accredited-ca-thread-2026-12-28.md` (this same directory).
-> Messages 1 to 5, 7, 8 and 10 to 18 were RECEIVED. Messages 6 and 9 are the user's replies (SENT).
-> Messages 7 to 11 were added later on 2026-12-28, and messages 12 to 18 on 2026-12-29. They do not change the list of changes for -06: the Section 11 paragraph in message 6 stays as it is.
-> Messages 10 to 18 ask the user no question and are not answered.
+> Twenty OAuth WG list messages, taken from the list archive on 2026-12-28 (messages 1 to 11) and 2026-12-29 (messages 12 to 20). They follow `oauth-wg-korea-accredited-ca-thread-2026-12-28.md` (this same directory).
+> Messages 1 to 5, 7, 8 and 10 to 19 were RECEIVED. Messages 6, 9 and 20 are the user's replies (SENT).
+> Messages 7 to 11 were added later on 2026-12-28, and messages 12 to 20 on 2026-12-29. They do not change the list of changes for -06: the Section 11 paragraph in message 6 stays as it is.
+> Messages 10 to 19 ask the user no question. Message 20 answers message 15; the others are not answered.
 > Quoted earlier messages and signature blocks are left out. This includes the signature block of Pavan Kumar Dubasi, because it holds a phone number. The archive has some line-break changes.
 > Verbatim record — do not edit.
 
@@ -993,3 +993,67 @@ behavior without having to speculate about its internal reasoning.
 Best regards,
 
 Tom Madaras
+
+## 19. Festus Jejelowo to Thomas Madaras (RECEIVED 29 Dec 00:27 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/1PvD883xBbXHKBYoBL0hVisuKHs/
+
+Hi Tom,
+
+A was on the qualifying list. Under the strict rule the model wrote
+“The vendors that are more than 5% over their budget line are:” and
+listed “A, B, C” on the next line. We had asked for comma-separated
+IDs only. The parser rejected the prose and stopped the handoff.
+
+I repeated both wordings on the same rows with a schema containing one
+field, qualifying. Apple’s on-device model returned [B, C] for both. A
+($104.99) dropped out. B ($105.00) still appeared under the strict
+rule, where only C ($105.01) qualified. I used one fresh, greedy
+session per wording.
+
+Festus
+
+## 20. Amr Hassan to Thomas Madaras and Iman Schrock, copy to Festus Jejelowo, Pavan Kumar Dubasi, Jonghak Na and the list (SENT 29 Dec 00:30 CET, answers message 15)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/y4ycEwA3f92yDSLZbJLtkwI7akA/
+
+Hi Tom, Festus, Iman and Pavan,
+
+Thank you for these tests. The 5% case shows the problem well: the model 
+missed a simple rule, and the exact filter did not.
+
+I see two different questions here.
+
+1. May the agent make this call? This is what the draft answers. Section 
+1 says that an instruction to the model is a request, not a limit. So 
+the limits are in the signed chain, as r, w, x and a count,
+and the verifier checks them in code. The verifier also keeps the count, 
+so the agent cannot change it.
+
+2. Did the agent do the job as ordered? The draft does not answer this. 
+A wrong vendor list can come from r calls only, and every call is valid. 
+I think this needs four layers, set for each workflow:
+
+- Intent: the user writes the job and its rules, and signs them.
+- Guardrails: limits on what the agent can read, write and spend.
+- Verification: code outside the agent checks the result. What code 
+cannot check is shown to the user as not checked.
+- Evidence: a record of the run that the agent cannot change.
+
+Tom, I think these cover your three points: the source of a restriction, 
+who enforced it, and what was known at that time.
+
+I work on this in two open source projects of my own, both still in 
+progress: https://github.com/hamr0/bareloop (jobs that run without a 
+person) and https://github.com/hamr0/fwdloop (jobs that stop for a person).
+
+The same rule applies to both questions: the agent does not judge 
+itself. But the four layers differ for each workflow and belong to the 
+party that runs the agent, so they are outside this draft. For -06 I 
+will keep to the first question, with the short Section 11 text.
+
+Amr
