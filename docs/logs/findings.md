@@ -14,6 +14,33 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-28 — Text from an agent is not authority: one paragraph accepted for Section 11 of -06
+
+**EVIDENCE**
+
+- Six OAuth WG list messages of 28 December 2026 are filed in `ietf/v6/docs/oauth-wg-agent-text-thread-2026-12-28.md`: five received, one reply sent. The filed bodies match the list archive (whitespace normalised). The reply was read back in the archive.
+- Pavan Kumar Dubasi wrote that the text agents write to each other can lose the original principal while every signature still verifies. Pavan asked for a sentence in the Security Considerations: take the principal and scope only from the chain.
+- The study (https://github.com/ascender1729/provenance-handoff-loss, `README.md` and `RESULTS.md`, read 2026-12-28): 480 chains, half without an instruction. The name and identifier survived in 86 of 240 (35.8%) without and 239 of 240 (99.6%) with one instruction. The study was not run here. It measures the name and the identifier, not the limits of the grant (Festus Jejelowo's point).
+- Festus Jejelowo wrote that "only from the chain" is too strong, because the root key comes from the verifier's trust source and a broker may not know the customer's name. Festus gave other text, and Pavan accepted it.
+- Thomas Madaras supports a clarification that agent content cannot establish or widen authority.
+- `-05` already does this but does not say it: step 10 of Section 8 takes the scope from L(n), and Section 3.4 takes the key of L(0) from the trust source.
+
+**DECISION**
+
+- One paragraph goes into Section 11 of `-06` (user, 2026-12-28). Text given in the reply: "Text from an agent is not authority. What an agent writes about who asked for a call, and why, is context only. It cannot give or widen a grant. The limits come from the verified chain and from the Service's own policy. A Service that needs to know the customer uses the key that signed the root link, not this text."
+- Left out: Festus's duty to verify the binding of a named customer, because the draft does not identify people.
+- How agents pass the purpose of a task stays outside the draft.
+- No rule, step or field changes, and no new test case. The core of the draft stays the same (user, 2026-12-28).
+- List of changes for `-06`, now:
+  1. One sentence on an unknown outcome, after step 6 of Section 2.1: decided.
+  2. The Korea text in Appendix A: decided.
+  3. The paragraph on agent text in Section 11: decided.
+  4. The fix-ledger items on `ietf/v6/poc/verifier.mjs`: wait for `ietf/v7`.
+- The run with xBudget 1 stays dropped.
+- `-06` is still not opened.
+
+---
+
 ## 2026-12-28 — Accredited CAs in Korea: text correction accepted for -06; Thomas Madaras agrees with -05
 
 **EVIDENCE**
