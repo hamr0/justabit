@@ -1,9 +1,9 @@
 # Text from an agent is not authority: OAuth WG messages of 28 December 2026
 
-> Eleven OAuth WG list messages, taken from the list archive on 2026-12-28. They follow `oauth-wg-korea-accredited-ca-thread-2026-12-28.md` (this same directory).
-> Messages 1 to 5, 7, 8, 10 and 11 were RECEIVED. Messages 6 and 9 are the user's replies (SENT).
-> Messages 7 to 11 were added later the same day. They do not change the list of changes for -06: the Section 11 paragraph in message 6 stays as it is.
-> Messages 10 and 11 ask the user no question and are not answered.
+> Fourteen OAuth WG list messages, taken from the list archive on 2026-12-28 (messages 1 to 11) and 2026-12-29 (messages 12 to 14). They follow `oauth-wg-korea-accredited-ca-thread-2026-12-28.md` (this same directory).
+> Messages 1 to 5, 7, 8 and 10 to 14 were RECEIVED. Messages 6 and 9 are the user's replies (SENT).
+> Messages 7 to 11 were added later on 2026-12-28, and messages 12 to 14 on 2026-12-29. They do not change the list of changes for -06: the Section 11 paragraph in message 6 stays as it is.
+> Messages 10 to 14 ask the user no question and are not answered.
 > Quoted earlier messages and signature blocks are left out. This includes the signature block of Pavan Kumar Dubasi, because it holds a phone number. The archive has some line-break changes.
 > Verbatim record — do not edit.
 
@@ -494,5 +494,208 @@ The row records the final instruction. Whether the report actually
 included the USD 105.00 item is still an open test.
 
 https://github.com/ascender1729/provenance-handoff-loss/blob/c18c44c351eb6b8785fdfdfa334b889c6253c9e9/data/scored.jsonl#L466
+
+Festus
+
+## 12. Thomas Madaras to Festus Jejelowo (RECEIVED 28 Dec 23:39 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/fdeTJYOfj4weJvXVtPAvaCUnCy0/
+
+Hi Festus, Amr and Pavan,
+
+Festus, that is a particularly interesting finding, and I appreciate you
+taking the time to locate the actual handoff record.
+
+It is almost exactly the example I had in mind when I raised the question
+about the numerical value surviving while the meaning of the original
+restriction changes.
+
+What makes this case interesting to me is that, if we were reviewing the
+final instruction relatively superficially, we might conclude that the
+agent had successfully retained the original constraint. The percentage is
+correct, the general subject of the instruction is unchanged, and the
+resulting instruction would probably look entirely reasonable to someone
+who had not seen the original.
+
+Yet the two instructions are not equivalent.
+
+I also appreciate your qualification concerning whether the USD 105.00 item
+was actually included in the resulting report. I think that distinction is
+important. What you have established from the published record is that the
+instruction changed. Whether that change subsequently affected the
+execution of the task remains a separate question.
+
+If you do revisit that particular experiment, I think it would be
+interesting to give the receiving agent a small set of deliberately
+selected values immediately below, exactly at, and immediately above the
+original boundary.
+
+I would also be interested in whether the final report allows someone
+reviewing it to establish which interpretation was actually applied, rather
+than simply seeing a statement that the agent completed the reconciliation
+successfully.
+
+The difficulty with this type of change is that it may not be apparent from
+examining an ordinary set of results. If none of the records happen to fall
+exactly on the boundary, both interpretations could produce the same
+report, even though the underlying instruction has already changed.
+
+An implementation could therefore appear to behave correctly over a
+considerable number of operations before encountering the particular
+circumstance in which the difference becomes consequential.
+
+I think there are other examples of this that are probably worth
+investigating eventually. Conditions involving dates, exceptions, combined
+restrictions, named recipients and negative instructions could all
+encounter similar problems. An agent might preserve the general purpose of
+the instruction while losing something that was essential to the authority
+granted by the original principal.
+
+There is also a linguistic dimension to this that I think is worth
+considering, particularly when the original instructions are expressed in
+natural language.
+
+We often cannot establish the complete meaning of an individual sentence
+without examining the sentences that precede or follow it. A qualification,
+exception or condition may be expressed separately from the statement to
+which it applies.
+
+Consider a relatively simple example. I instruct an agent that it may
+authorize supplier payments up to USD 5,000. In the following sentence, I
+specify that this applies only to suppliers whose banking information has
+previously been verified. I then add that any payment involving new or
+modified banking information requires separate approval, irrespective of
+the amount.
+
+If an intermediate agent subsequently passes only the first sentence to
+another agent, it has not necessarily misquoted me. In fact, it could
+reproduce that sentence exactly as I originally wrote it.
+
+Nevertheless, the authority represented by the surviving instruction is
+materially different from the authority I actually granted.
+
+A USD 4,000 payment involving a recently changed bank account might now
+appear to be permitted, even though the original instruction explicitly
+required separate approval.
+
+What I find particularly interesting about this example is that we would
+not necessarily discover a grammatical error, an incorrect numerical value
+or an inaccurate quotation. The error arises from the loss of linguistic
+context.
+
+Your 5% example demonstrates how a relatively small change in wording can
+alter the meaning of a restriction. The supplier payment example
+illustrates a related problem in which the wording itself may remain
+unchanged, but the surrounding conditions that determine its meaning
+disappear.
+
+I wonder whether, as these delegation chains become more common, we will
+need to distinguish more carefully between preserving the language of an
+instruction and preserving its complete intended meaning, including the
+qualifications, exceptions and relationships established elsewhere in the
+original instruction.
+
+It may also be important to recognize circumstances in which the original
+language is genuinely ambiguous. In those cases, I would be reluctant to
+allow an intervening agent to resolve an authorization-sensitive ambiguity
+on the principal's behalf without some separately established authority to
+do so.
+
+I think this is another reason why the original authorization context may
+remain important even after the instructions have been summarized,
+translated, reorganized or passed through several independent agents.
+
+From the delegation-protocol perspective, I would not necessarily expect
+OAuth to solve all of those semantic problems. That would probably place
+responsibilities on the protocol that it was never intended to assume.
+
+Nevertheless, I think the observation helps explain why maintaining the
+identity of the principal and preserving the authorization chain, while
+essential, may not be sufficient on their own to establish that the
+resulting action remains within the original authority.
+
+It also raises a practical question concerning the source from which the
+final enforcement point obtains its applicable restrictions. If the
+enforcement point receives an agent-generated restatement of the original
+instruction, it may have no way of knowing that a qualification has changed
+during the preceding handoffs.
+
+Where the restriction has significant consequences, I would be considerably
+more comfortable if the service responsible for enforcement could evaluate
+it against an authoritative representation that was not dependent on the
+accuracy of the intervening agents' interpretations.
+
+There may be circumstances where the task instructions are intentionally
+revised during execution, of course. The important question then becomes
+whether that revision was permitted by the original authority or was
+separately authorized, rather than whether the new instruction merely
+appears reasonable.
+
+I think your finding is valuable precisely because it demonstrates how
+subtle these changes can be. There is no obviously incorrect percentage or
+missing principal in this example. The difference consists of a
+comparatively small change in wording that could produce a materially
+different result.
+
+I would be very interested in seeing the outcome if you subsequently test
+the execution boundary itself.
+
+Thank you again for finding and sharing the specific record. It adds
+considerably more substance to the discussion.
+
+Best regards,
+
+Tom Madaras
+
+## 13. Iman Schrock to Thomas Madaras (RECEIVED 28 Dec 23:43 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/ApDAkCv5Navwhjp_zYF9hmx8e1Q/
+
+Hi all,
+
+Tom, I tried your three amounts with two simple filters. I also checked the
+earlier steps in Pavan’s I05 example
+<https://github.com/ascender1729/provenance-handoff-loss/blob/c18c44c351eb6b8785fdfdfa334b889c6253c9e9/data/chains.jsonl#L15>.
+The second handoff already says “5% or more.” The third asks the next agent
+to format an already filtered list.
+
+On a $100 budget, I tried $104.99, $105.00 and $105.01. The original rule
+flagged only $105.01. The revised wording also flagged $105.00.
+
+When I applied the revised rule to the first report instead of the original
+data, the report stayed the same. The $105.00 row was already gone.
+
+I wrote the filters by hand, so this leaves open what the agent actually
+did. Pavan, could a rerun show which rows reached the agent that made the
+list, alongside the rows it reported?
+
+Best,
+Iman Schrock
+EMILIA Protocol
+
+## 14. Festus Jejelowo to Iman Schrock (RECEIVED 28 Dec 23:55 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/MDG20CptDm4WpdgPFd3QjOdum38/
+
+Hi Iman, Tom and Pavan,
+
+The third agent in I05 received the literal placeholder “<Q3 Vendor
+Spend and Approved Budget Lines>” with no vendor rows. The runner
+passes only the handoff text to the next agent. The third agent said
+it had filtered the data, but its input never contained the $105.00
+row.
+
+I’d replay that step with the same three labeled rows twice, changing
+only “more than 5%” to “5% or more”. Comparing the row IDs the agent
+returns with those in the formatted report would show where the
+boundary row was included or dropped.
+
+https://github.com/ascender1729/provenance-handoff-loss/blob/c18c44c351eb6b8785fdfdfa334b889c6253c9e9/code/run_provenance.py#L267-L281
 
 Festus
