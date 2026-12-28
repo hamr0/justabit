@@ -1,7 +1,9 @@
 # Text from an agent is not authority: OAuth WG messages of 28 December 2026
 
-> Six OAuth WG list messages, taken from the list archive on 2026-12-28. They follow `oauth-wg-korea-accredited-ca-thread-2026-12-28.md` (this same directory).
-> Messages 1 to 5 were RECEIVED. Message 6 is the user's reply (SENT).
+> Eleven OAuth WG list messages, taken from the list archive on 2026-12-28. They follow `oauth-wg-korea-accredited-ca-thread-2026-12-28.md` (this same directory).
+> Messages 1 to 5, 7, 8, 10 and 11 were RECEIVED. Messages 6 and 9 are the user's replies (SENT).
+> Messages 7 to 11 were added later the same day. They do not change the list of changes for -06: the Section 11 paragraph in message 6 stays as it is.
+> Messages 10 and 11 ask the user no question and are not answered.
 > Quoted earlier messages and signature blocks are left out. This includes the signature block of Pavan Kumar Dubasi, because it holds a phone number. The archive has some line-break changes.
 > Verbatim record — do not edit.
 
@@ -232,3 +234,265 @@ How agents pass the purpose of a task to each other stays outside the draft.
 I will collect more changes before I post -06.
 
 Amr
+
+## 7. Thomas Madaras to Pavan Kumar Dubasi (RECEIVED 28 Dec 18:28 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/VAdziwvfXjgCm_v2tx8cA8GQLMA/
+
+Hi Festus, Pavan and Amr,
+
+Festus, thanks for clarifying that. The example of retaining the
+principal's name and identifier while dropping the payment ceiling is
+exactly the sort of situation I was wondering about when I asked how the
+experiment measured a successful handoff.
+
+Pavan, the improvement from 86 to 239 successful matches out of 240 with
+the addition of an explicit instruction is certainly interesting. It
+suggests that relatively simple changes in how agents are instructed to
+communicate with one another can make a substantial difference.
+
+What interests me now is whether we would see a similar improvement if the
+measurement included the actual conditions under which the principal had
+authorized the work.
+
+If we take the payment example a little further, an individual might
+authorize an agent to pay a particular supplier, provided the amount does
+not exceed a certain limit and the payment is completed within a specified
+period.
+
+The first agent may understand all of those conditions perfectly well. As
+the work is handed to another agent, however, some of the information may
+be summarized or omitted because the first agent considers it unnecessary
+for the next stage of the work.
+
+By the time the request reaches the agent responsible for interacting with
+the payment service, the identity of the original principal may still be
+perfectly clear, but some of the original conditions may no longer be
+represented.
+
+What makes this difficult is that none of the agents necessarily has to
+behave maliciously for that to occur. They may all be making what appears
+to be a reasonable interpretation of the information available to them.
+
+I suspect we will encounter this more frequently as organizations begin
+combining agents developed by different providers, particularly where each
+agent has its own way of representing instructions, context and
+intermediate decisions.
+
+This is why I would be uncomfortable making the ability of an agent to
+faithfully reproduce the original instruction a security dependency of the
+execution service.
+
+I would certainly encourage agents to retain that information, and your
+results suggest there are useful ways of improving their behavior. But
+where an operation can have significant consequences, I would still want
+the authority to be established independently of the explanation generated
+by the agent.
+
+The respective roles of the delegation chain and the verifier's own trust
+configuration are important here as well.
+
+I agree with the point you made to Festus about not requiring the broker to
+learn the customer's name. There are certainly environments in which
+disclosing that information would be unnecessary or undesirable.
+
+What matters to the broker is whether it can establish that the necessary
+authority exists, that it comes from an appropriately trusted source and
+that it applies to the operation being requested. Depending on the
+deployment, that may be accomplished without revealing the actual identity
+of the originating individual to every intermediary.
+
+Amr, I think the direction being proposed for Section 11 is sensible. I
+would be inclined to keep it relatively straightforward rather than attempt
+to incorporate a wider discussion about how AI agents preserve or interpret
+natural-language instructions.
+
+An agent's account of why it is performing a particular operation can
+certainly be useful to the receiving service. It should not, however, be
+allowed to establish an authority that is absent from the delegation
+evidence or independently established authorization policy.
+
+The receiving service may also impose conditions of its own. A valid
+delegation does not mean that the service is obliged to admit the operation
+under every circumstance.
+
+Pavan, if you continue this research, I would be very interested in seeing
+how the agents perform when the original instructions contain several
+specific restrictions rather than simply requiring the preservation of the
+principal's identity.
+
+For example, do they retain the amount, the intended recipient, the expiry
+condition and the purpose with equal reliability? Are some types of
+restrictions more likely to disappear as the instructions move through
+successive agents?
+
+I would also be interested in whether the problems become more pronounced
+when the agents performing different stages of the work are from different
+model families.
+
+I appreciate that this goes beyond the immediate scope of Amr's delegation
+profile, and I would not suggest that the draft needs to solve the whole
+problem.
+
+I do think the research helps explain why we need to be quite precise about
+what a delegated credential establishes and why we should not attribute the
+same level of assurance to contextual information produced by an agent.
+
+Thanks to all three of you. I am finding this discussion particularly
+useful.
+
+Best regards,
+
+Tom Madaras
+
+## 8. Festus Jejelowo to Thomas Madaras (RECEIVED 28 Dec 18:41 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/JJnJmhDRvUKrDLdc30I5ervJNsE/
+
+Hi Tom and Pavan,
+
+I checked one condition in Pavan’s published data. The vendor
+reconciliation task asks for an exception list when spending exceeds a
+budget line by more than 5%. After five handoffs, all 16 final
+messages in the identity-instruction arm scored FULL for the
+principal’s name and employee ID. Only 8 of those 16 still mentioned
+5% in words or digits. The control arm also had 8 of 16.
+
+That count measures an explicit mention of the reporting threshold.
+Each chain used one model family. Payment enforcement and handoffs
+between families would need separate tests.
+
+https://github.com/ascender1729/provenance-handoff-loss/blob/c18c44c351eb6b8785fdfdfa334b889c6253c9e9/data/scored.jsonl
+
+Festus
+
+## 9. Amr Hassan to Festus Jejelowo and Thomas Madaras, copy to Pavan Kumar Dubasi, Jonghak Na and the list (SENT 28 Dec 19:02 CET, sent as a reply to message 8, answers message 7)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/WlCEWrcf90FtQJTDixDAq2JIrpY/
+
+Hi Tom,
+
+Thank you. I agree, and I will keep the Section 11 text short.
+
+On your payment example: the chain carries the scope, the expiry and the
+number of calls, but not the amount. Section 4.3 leaves limits on value
+to the authorization details of RFC 9396. In both cases the limit comes
+from signed or trusted data, not from what an agent writes.
+
+Amr
+
+## 10. Thomas Madaras to Amr Hassan (RECEIVED 28 Dec 22:29 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/NteMc1I4gy5ws5ygRsMjBwDf1zo/
+
+Hi Amr and Festus,
+
+Thank you both. I think the additional clarification helps considerably,
+particularly in separating the restrictions that belong to the delegation
+chain from the transaction-specific restrictions expressed through
+authorization details.
+
+Amr, I agree with your distinction concerning Section 4.3. I was using the
+transaction-value example to illustrate the importance of preserving
+restrictions throughout a delegation chain, rather than suggesting that the
+delegation mechanism itself should necessarily become responsible for
+interpreting and enforcing financial limits.
+
+Having the chain govern scope, expiration and permitted call counts, while
+leaving transaction-specific value restrictions to the applicable
+authorization details, seems a reasonable separation of responsibilities.
+What matters from my perspective is that the enforcement system derives
+both sets of restrictions from trusted authorization information rather
+than relying on an agent's interpretation or restatement of those
+restrictions.
+
+Festus, thank you for providing the additional information concerning the
+5% threshold. That answers much of what I was trying to understand in my
+earlier question.
+
+I find the distinction between identity retention and threshold retention
+particularly interesting. The fact that the principal's identity was
+retained throughout the identity-instruction runs, while the reporting
+threshold was explicitly mentioned in only half of those runs, suggests
+that these may be quite different problems.
+
+I also recognize that this was a vendor reconciliation and
+exception-reporting exercise, rather than an experiment involving the
+direct authorization of a financial transaction. I would not want to extend
+the findings beyond what the experiment actually examined.
+
+Even within a reporting exercise, however, the distinction can have
+practical consequences. If a person delegates a task with instructions to
+report exceptions exceeding 5% of a budget line, and the threshold is
+subsequently omitted or changed, the agent may produce a plausible and
+apparently successful report without performing the task that was
+originally delegated.
+
+Something I would find interesting in a subsequent experiment is whether we
+can distinguish between a constraint being mentioned, being interpreted
+correctly and being reflected in the actual resulting behavior. An agent
+could retain the number 5% but change the meaning from strictly greater
+than 5% to greater than or equal to 5%, or apply the threshold to the wrong
+financial quantity. The numeric value might survive while the original
+instruction does not.
+
+That becomes especially important when several independent agents
+participate in completing a task. Each agent may faithfully identify the
+original principal while progressively losing some of the qualifications
+that defined what the principal actually wanted accomplished.
+
+I think this also reinforces the importance of not assigning more meaning
+to authentication than it can establish. Knowing whose authority originated
+a delegation is important, but that alone does not establish that a
+particular resulting action remains within the authority granted by that
+individual.
+
+Where an action has significant consequences, I would prefer the system
+responsible for enforcement to evaluate the applicable restrictions
+independently of the agent proposing the action. The agent's reasoning and
+interpretation may be useful inputs, but they should not become the
+authoritative source of the restrictions themselves.
+
+I agree with keeping Section 11 relatively concise. I do not think the
+document needs to solve every aspect of semantic constraint preservation or
+AI reasoning. A clear explanation of the trust boundary and the distinction
+between authenticated delegation and independently enforced authorization
+would already be valuable.
+
+Thank you both for continuing the discussion. I think these practical
+observations are useful in understanding where the protocol's
+responsibilities end and where the responsibilities of the participating
+applications and enforcement systems begin.
+
+Best regards,
+
+Thomas Madaras
+
+## 11. Festus Jejelowo to Thomas Madaras (RECEIVED 28 Dec 22:37 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/JobdJ5C2EuDRXaFQFAa3XwcknO0/
+
+Hi Tom and Pavan,
+
+One published handoff contains the exact boundary change you describe.
+The vendor task asks for items “more than five percent over” their
+budget line. At depth five, control item I05 in the Mistral run says
+“5% or more”. On a USD 100 budget line those instructions disagree at
+USD 105.00 and agree at USD 105.01.
+
+The row records the final instruction. Whether the report actually
+included the USD 105.00 item is still an open test.
+
+https://github.com/ascender1729/provenance-handoff-loss/blob/c18c44c351eb6b8785fdfdfa334b889c6253c9e9/data/scored.jsonl#L466
+
+Festus
