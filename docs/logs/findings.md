@@ -14,6 +14,30 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-28 — Accredited CAs in Korea: text correction accepted for -06; Thomas Madaras agrees with -05
+
+**EVIDENCE**
+
+- Three OAuth WG list messages of 28 December 2026 are filed in `ietf/v6/docs/oauth-wg-korea-accredited-ca-thread-2026-12-28.md`: two received, one reply sent. The filed bodies match the list archive (whitespace normalised). The reply was read back in the archive.
+- Jonghak Na wrote that "some accredited CAs check" in Appendix A is wrong. Every accredited CA must verify the applicant (Article 14 of the Electronic Signature Act). Accreditation is voluntary since the 2020 revision, and Article 14 does not cover a CA without it. The two limits in Appendix A look right to Jonghak.
+- Checked at the source on 2026-12-28: the English translation of the Act by the Korea Legislation Research Institute (https://elaw.klri.re.kr/eng_service/lawViewContent.do?hseq=61441, Act No. 18479, in force 2022-10-20). Article 14: an accredited provider "shall verify the identity of every person who intends to sign up for electronic-signature certification services, as prescribed by Presidential Decree". Article 8(1): a provider "may obtain accreditation". The in-force date follows from the addendum: one year after the promulgation on 2021-10-19.
+- NOT checked: the Presidential Decree (the face check and the company check rest on Jonghak's statement), and amendments after 2022.
+- Thomas Madaras wrote that the changes in Sections 3.2 and 11 substantially address the concern Thomas raised, and that the limit on counts (Section 4.3) is right to state. The draft should keep the distinction between admission and execution and not grow into a transaction or evidence protocol. Thomas asks for no change.
+
+**DECISION**
+
+- The Korea sentence in Appendix A changes in `-06` (user, 2026-12-28). Text given in the reply: "In Korea, an accredited CA is required by law to check the identity of each applicant before it issues a certificate. Accreditation is voluntary, and this duty does not apply to a CA without it."
+- It is a correction of fact in a non-normative appendix. No rule changes, and a check on the person stays optional: a chain needs it only if a link or the base floor names it.
+- Changes for `-06` are collected on the local branch `ietf/06-changes`, which stays open (user, 2026-12-28).
+- List of changes for `-06`, now:
+  1. One sentence on an unknown outcome, after step 6 of Section 2.1: decided.
+  2. The Korea text in Appendix A: decided.
+  3. The fix-ledger items on `ietf/v6/poc/verifier.mjs`: wait for `ietf/v7`.
+- The run with xBudget 1 stays dropped.
+- Open: Sai Manjunath Reddy Katha has not answered the question in the `-05` post. The list archive for December 2026 showed no reply on 2026-12-28.
+
+---
+
 ## 2026-12-26 — Unknown outcome of order 42: one sentence accepted for -06; -06 waits for more changes
 
 **EVIDENCE**
