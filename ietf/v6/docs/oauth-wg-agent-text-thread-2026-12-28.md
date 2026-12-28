@@ -1,9 +1,9 @@
-# Text from an agent is not authority: OAuth WG messages of 28 December 2026
+# Text from an agent is not authority: OAuth WG messages of 28 and 29 December 2026
 
-> Fourteen OAuth WG list messages, taken from the list archive on 2026-12-28 (messages 1 to 11) and 2026-12-29 (messages 12 to 14). They follow `oauth-wg-korea-accredited-ca-thread-2026-12-28.md` (this same directory).
-> Messages 1 to 5, 7, 8 and 10 to 14 were RECEIVED. Messages 6 and 9 are the user's replies (SENT).
-> Messages 7 to 11 were added later on 2026-12-28, and messages 12 to 14 on 2026-12-29. They do not change the list of changes for -06: the Section 11 paragraph in message 6 stays as it is.
-> Messages 10 to 14 ask the user no question and are not answered.
+> Eighteen OAuth WG list messages, taken from the list archive on 2026-12-28 (messages 1 to 11) and 2026-12-29 (messages 12 to 18). They follow `oauth-wg-korea-accredited-ca-thread-2026-12-28.md` (this same directory).
+> Messages 1 to 5, 7, 8 and 10 to 18 were RECEIVED. Messages 6 and 9 are the user's replies (SENT).
+> Messages 7 to 11 were added later on 2026-12-28, and messages 12 to 18 on 2026-12-29. They do not change the list of changes for -06: the Section 11 paragraph in message 6 stays as it is.
+> Messages 10 to 18 ask the user no question and are not answered.
 > Quoted earlier messages and signature blocks are left out. This includes the signature block of Pavan Kumar Dubasi, because it holds a phone number. The archive has some line-break changes.
 > Verbatim record — do not edit.
 
@@ -699,3 +699,297 @@ boundary row was included or dropped.
 https://github.com/ascender1729/provenance-handoff-loss/blob/c18c44c351eb6b8785fdfdfa334b889c6253c9e9/code/run_provenance.py#L267-L281
 
 Festus
+
+## 15. Thomas Madaras to Iman Schrock (RECEIVED 29 Dec 00:05 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/pdjhzBj6rctDezLH2cSiy5rnKyI/
+
+Hi Iman, Festus, Amr and Pavan,
+
+Iman, thank you for taking the time to run those examples and, perhaps more
+importantly, for going back through the earlier handoffs to see where the
+change in the instruction actually occurred.
+
+The result concerning the previously filtered report is particularly
+interesting to me because it introduces another dimension to the problem
+that I had not emphasized sufficiently in my earlier message.
+
+We now have a situation in which the meaning of the original instruction
+has changed, but that change may not be apparent from examining the final
+result.
+
+If the USD 105.00 record was removed during an earlier stage of the
+process, the subsequent agent could apply the altered interpretation of the
+threshold and still produce exactly the same report that we would have
+expected under the original instruction.
+
+Someone examining only the final report might therefore conclude that the
+agent had correctly understood and applied the original threshold, when in
+fact the information necessary to reveal the difference was no longer
+available to it.
+
+I think that distinction deserves some attention, particularly when we are
+evaluating the behavior of agents operating within a delegation chain.
+
+It suggests that we may need to distinguish between the preservation of the
+original instruction, the preservation of the relevant information on which
+that instruction operates, and the correctness of the resulting operation.
+
+These appear to be related but separate questions.
+
+There is also an interesting linguistic parallel here. When we examine the
+meaning of an individual sentence, it is often necessary to investigate its
+surrounding context before we can determine precisely what the person
+intended.
+
+A qualification may appear in an earlier sentence, an exception may appear
+in a later sentence, or a reference may depend on something that was
+explained several paragraphs previously.
+
+If that context disappears, the surviving instruction may remain
+grammatically correct and could even be reproduced exactly as originally
+expressed, while no longer conveying the complete meaning of the original
+instruction.
+
+What your experiment introduces is the possibility that an earlier
+processing decision can conceal the consequences of that loss of meaning.
+
+Consider another relatively simple example.
+
+Suppose I instruct an assistant to review all customer accounts with
+outstanding payments, but explicitly exclude accounts that are subject to
+an unresolved dispute.
+
+The first agent applies that exclusion and passes the remaining accounts to
+another agent. During the delegation process, however, the instruction
+concerning disputed accounts is omitted.
+
+The receiving agent may still produce an entirely correct report because
+the disputed accounts are no longer present in the information it received.
+
+If we examine the final report in isolation, we may reasonably conclude
+that the original instruction was followed. Nevertheless, the exclusion
+condition has disappeared from the delegated instruction.
+
+If the same instruction is subsequently reused against another dataset that
+has not already been filtered, the receiving agent could produce a very
+different result, despite behaving consistently with the instruction it
+actually received.
+
+I think that is quite an important distinction when considering how we
+evaluate the reliability of these systems over time.
+
+A successful result in one particular instance may demonstrate that the
+available information and the applied instruction happened to produce the
+expected outcome. It does not necessarily establish that the original
+qualifications would continue to be respected if the circumstances or the
+underlying information changed.
+
+Pavan, I think Iman's question concerning which rows actually reached the
+agent responsible for producing the list is particularly important for that
+reason.
+
+It would be interesting to distinguish between the records available at
+each stage, the instruction available to that particular agent, the records
+subsequently excluded, and the resulting report.
+
+That might allow us to determine whether the agent correctly applied the
+original threshold, applied the altered threshold without encountering the
+boundary record, or merely formatted a result that had already been
+determined by another component.
+
+Those three situations could produce an identical report while representing
+substantially different behavior.
+
+There is nothing inherently wrong, of course, with one agent filtering
+information and another agent formatting the result. That may be a
+perfectly sensible division of work.
+
+The question is whether we can establish which component was responsible
+for applying the original restriction and whether the remaining
+participants understand the limitations of the information they have
+received.
+
+An agent instructed only to format an existing list should not necessarily
+be expected to reconstruct the source data or independently repeat the
+filtering operation.
+
+At the same time, if we are evaluating whether the complete delegation
+chain preserved the original instruction, the successful formatting of that
+list should not be treated as evidence that the original filtering
+restrictions were correctly interpreted throughout the chain.
+
+I would also be interested in an experiment involving the opposite
+direction of change, where the initial instruction permits the inclusion of
+a boundary record and a later interpretation becomes more restrictive.
+
+That might help illustrate whether an incorrectly omitted record can be
+identified or recovered and, equally importantly, whether the resulting
+system recognizes that it no longer has sufficient information to
+reconsider the earlier decision.
+
+From the perspective of the OAuth delegation discussion, I would not expect
+the protocol itself to guarantee the semantic completeness of every
+natural-language instruction or the completeness of every dataset exchanged
+between agents.
+
+However, I think these observations help clarify why an authenticated
+delegation chain and a successful task completion report cannot necessarily
+establish, on their own, that every qualification of the original authority
+has been preserved.
+
+Where a restriction is security-sensitive, there may be considerable value
+in being able to identify the authoritative source of that restriction,
+which component was responsible for its enforcement, and what information
+was available at the point where that enforcement occurred.
+
+I appreciate your clarification that the filters were written by hand. That
+makes the scope of the experiment clear. It demonstrates the difference
+between the two interpretations and how prior filtering can conceal that
+difference, without claiming to establish which interpretation the agent
+actually executed in the original run.
+
+I think the distinction you have uncovered is worth investigating further.
+We started with a relatively small linguistic change involving the meaning
+of a percentage threshold, and we are now looking at circumstances in which
+the consequences of that change can become invisible to the components that
+receive the resulting information.
+
+That may prove to be a particularly important consideration when evaluating
+multi-agent systems in which decisions, interpretations and transformations
+are distributed across several participants.
+
+Thank you again, Iman. I would be very interested in what Pavan finds if
+the relevant information from the earlier stages of the chain can be
+recovered or captured during a subsequent run.
+
+Best regards,
+
+Tom Madaras
+
+## 16. Thomas Madaras to Festus Jejelowo (RECEIVED 29 Dec 00:09 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/f0jF7_PGVpdTA1iMDKoE-4MtdKY/
+
+Hi Festus, Iman and Pavan,
+
+Festus, that is a particularly interesting clarification, and I think it
+introduces another dimension to the discussion that is at least as
+important as the original change in the meaning of the threshold.
+
+let me review and I will revert shortly.
+
+## 17. Festus Jejelowo to Thomas Madaras (RECEIVED 29 Dec 00:11 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/ogigcJg5mDSFDok_2KUvESeII-0/
+
+Hi Tom, Iman and Pavan,
+
+I tried the reverse case on a $100 budget. An exact “5% or more”
+filter passed B ($105.00) and C ($105.01). Given those two rows and
+“more than 5%,” Apple’s on-device model named both. Only C qualified.
+Given all three rows, it also named A ($104.99) under both wordings. I
+read the IDs from its prose, using one fresh, greedy session per
+input.
+
+With integer-cent filters throughout, the stricter step returned only
+C. Switching back to the inclusive rule on that output still returned
+C. Applying it to the original rows recovered B.
+
+Festus
+
+## 18. Thomas Madaras to Festus Jejelowo (RECEIVED 29 Dec 00:17 CET)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/-Da2dfyA7MDcSZxgmnybPyQ1UMo/
+
+Hi Festus,
+
+Thank you for running the reverse case. I was particularly interested in
+what would happen when the original dataset was available to the model, as
+opposed to the situation Iman described where the boundary record had
+already been removed.
+
+The fact that the model named both B and C when given the stricter
+instruction is interesting in itself. However, I find the result involving
+A perhaps even more informative.
+
+A should not qualify under either interpretation of the instruction. The
+difference between the two rules concerns B, but there should be no
+disagreement concerning A.
+
+That suggests there may be something more occurring here than simply a
+failure to preserve the distinction between a strict and an inclusive
+numerical boundary.
+
+I appreciate your qualification concerning the interpretation of the
+model's prose. It would be interesting to establish whether the model was
+presenting A as an item that satisfied the rule, mentioning it as part of
+its explanation of the available records, or otherwise failing to
+distinguish clearly between the records considered and those actually
+selected.
+
+Those can be quite different behaviors, particularly if another agent is
+expected to consume the resulting text and treat the identifiers it finds
+as the output of the filtering operation.
+
+Your comparison with the integer-cent filters is helpful in this respect.
+We have a relatively simple condition that can be evaluated
+deterministically, and therefore a well-defined reference against which to
+compare the model's output.
+
+What I find particularly interesting is that the deterministic filtering
+also demonstrates the separate problem concerning information that has
+already been removed.
+
+Even when every individual filtering operation is performed correctly,
+switching back to the inclusive rule does not restore B if the receiving
+component is operating only on the result of the earlier restrictive
+filter. There is nothing wrong with the later interpretation of the rule in
+that case. The necessary record is simply no longer available within its
+input.
+
+Returning to the original records resolves the issue, as your test
+demonstrates.
+
+That makes me wonder whether, when we evaluate a distributed task, we
+should distinguish more explicitly between an earlier transformation that
+was intended to be final and one that was merely intended to restrict the
+information available for a particular stage of the work.
+
+There may be perfectly legitimate circumstances in which the receiving
+agent should never regain access to information excluded by an earlier
+stage. In other circumstances, the original records may remain available to
+an appropriately authorized component if the task legitimately requires
+reconsideration.
+
+The ability to reconsider an earlier decision should not necessarily imply
+the authority to recover information that was deliberately withheld.
+
+I would also be interested in seeing whether the model behaves differently
+if it is asked to produce a clearly separated list of qualifying record
+identifiers, rather than a general explanation of the result. That might
+help distinguish an incorrect evaluation of the numerical condition from an
+ambiguity in the way the model communicates its answer.
+
+Either way, your observations provide a useful extension to the earlier
+discussion. We now have a case involving possible errors in the
+interpretation or application of the restriction, alongside a separate case
+in which otherwise correct processing can conceal the effect of a
+subsequent change.
+
+Thank you again for taking the time to examine the reverse scenario. I
+think the comparison with the deterministic filters is particularly useful
+because it gives us something concrete against which to assess the model's
+behavior without having to speculate about its internal reasoning.
+
+Best regards,
+
+Tom Madaras
