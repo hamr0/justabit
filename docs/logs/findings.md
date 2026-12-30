@@ -14,6 +14,37 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-30 — Gateways and counts: three additions accepted for -06 (Sections 7, 9 and 11)
+
+**EVIDENCE**
+
+- Three OAuth WG list messages of 29 and 30 December 2026 are filed in `ietf/v6/docs/oauth-wg-gateway-counts-thread-2026-12-30.md`: two received, one reply sent. The bodies are taken from the list archive. The reply was read back in the archive.
+- Kieran Sweeney wrote that a gateway protects an effect only if the agent does not hold a credential that the Service accepts, and that Section 7 should say so. Checked: Section 7 of `-05` says that every path must cross a verifier, but does not name the credential.
+- Kieran Sweeney wrote that the limit on counts in Section 4.3 (N verifiers that share no state can admit N times the limit) belongs in Section 11 as well. Checked: Section 11 of `-05` says this for nonces, not for counts.
+- Kieran Sweeney asked for a contrast in Section 9. Checked in `draft-sweeney-wimse-credential-delegation-02`: the server holds the credential and makes the call (Section 6.1) and holds the running totals (Section 5.3). Section 5.5 also covers a verifier away from that server, and it denies when it does not hold the total. "At every hop" is therefore too wide.
+- Thomas Madaras agrees with both points, and asks to keep the distinction between a copy of a signed request and a new signed request for the same operation. Checked: Section 11 of `-05` has this distinction. Thomas has not yet read Sections 3.2 and 11 again.
+
+**DECISION**
+
+- Three additions go into `-06` (user, 2026-12-30: the reply that promises them was sent as drafted). Text given in the reply:
+  - Section 7: "A gateway in front of a Service protects an effect only if the agent cannot reach that Service in another way. In practice, the gateway holds the credential that the Service accepts, and the agent does not." It points to Section 6 of the WIMSE draft.
+  - Section 11: "Verifiers that share no state do not share their counts. Together they can admit more calls than the link allows. A deployment that needs one total uses one verifier for these calls, or verifiers that share one count."
+  - Section 9: "That draft keeps a server in the path, which holds the credential and the running totals. Here, no issuing server is in the path, and each verifier keeps its own count."
+- Not adopted: a rule that a verifier without the total denies. A link does not say how many verifiers there are, so a verifier cannot know if its own count is the total. The deployment knows this.
+- No rule, step or field changes, and no new test case.
+- List of changes for `-06`, now:
+  1. One sentence on an unknown outcome, after step 6 of Section 2.1: decided.
+  2. The Korea text in Appendix A: decided.
+  3. The paragraph on agent text in Section 11: decided.
+  4. The gateway credential in Section 7: decided.
+  5. The counts of separate verifiers in Section 11: decided.
+  6. The contrast with the WIMSE draft in Section 9: decided.
+  7. The fix-ledger items on `ietf/v6/poc/verifier.mjs`: wait for `ietf/v7`.
+- Re-check the cited version of the WIMSE draft before `-06` is posted.
+- `-06` is still not opened.
+
+---
+
 ## 2026-12-28 — Text from an agent is not authority: one paragraph accepted for Section 11 of -06
 
 **EVIDENCE**
