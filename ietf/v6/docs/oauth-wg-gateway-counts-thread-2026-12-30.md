@@ -1,7 +1,7 @@
 # Gateways and counts: OAuth WG messages of 29 and 30 December 2026
 
-> Three OAuth WG list messages, taken from the list archive on 2026-12-30. They answer the -05 post, `oauth-wg-post-sent-2026-12-25.md` (this same directory).
-> Messages 1 and 2 were RECEIVED. Message 3 is the user's reply (SENT).
+> Four OAuth WG list messages, taken from the list archive on 2026-12-30 (messages 1 to 3) and 2026-12-31 (message 4). They answer the -05 post, `oauth-wg-post-sent-2026-12-25.md` (this same directory).
+> Messages 1, 2 and 4 were RECEIVED. Message 3 is the user's reply (SENT).
 > Quoted earlier messages and signature blocks are left out. The archive has some line-break changes.
 > Verbatim record — do not edit.
 
@@ -108,3 +108,31 @@ nonce stops a copy, not a second request for the same action, and that
 the Service has to recognize a repeated action. I will keep that.
 
 Amr
+
+## 4. Thomas Madaras to Amr Hassan, copy to Kieran Sweeney, the list and Jonghak Na (RECEIVED 30 Dec 19:41 CET, answers message 3)
+
+Subject: draft-hamr-oauth-agent-delegation-05: authenticated by default, authorized as needed
+
+https://mailarchive.ietf.org/arch/msg/oauth/H63toJcnIb8-qbtYNRxI2vDrVF0/
+
+Hi Amr,
+
+Thanks. I think the proposed additions address the concerns I raised.
+
+The clarification regarding the gateway is particularly useful. Its ability
+to enforce authorization depends on whether the agent has another route to
+the protected service.
+
+Regarding the shared count, one case worth testing would be two verifiers
+simultaneously admitting a request when only one authorized operation
+remains.
+
+Even where the verifiers share a count, the admission decision and the
+consumption of that remaining allowance would need to be coordinated.
+
+I agree with retaining the distinction between nonce reuse and a newly
+signed request for the same underlying action.
+
+Best,
+
+Tom

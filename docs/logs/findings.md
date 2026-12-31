@@ -14,6 +14,48 @@ observed record, so nothing gets re-tried or re-argued from memory.
 
 ---
 
+## 2026-12-31 — Two verifiers with one shared count: one test vector accepted for -06; full list of changes for -06
+
+**EVIDENCE**
+
+- One OAuth WG list message of 30 December 2026 (Thomas Madaras, 19:41 CET) is added as message 4 to `ietf/v6/docs/oauth-wg-gateway-counts-thread-2026-12-30.md`. The body is taken from the list archive.
+- Thomas wrote that the proposed additions address the concerns Thomas raised. Thomas named one case to test: two verifiers admit a request at the same time when only one authorized operation remains. The message asks no question.
+- Checked in `-05`: Section 4.3 has the rule ("It MUST check and increase the count in the same step"). Vector V12 sends calls at the same time, but to one verifier. The header of `ietf/v6/poc/verifier-check.mjs` says that a shared count store is not tested.
+- Read in the code, not run: `verify(request, config, state)` in `ietf/v6/poc/verifier.mjs` gets its count store as an argument and waits for `state.take`. So two verifiers can share one store with no change to `verifier.mjs`.
+- The list archive was read on 2026-12-31. It showed no answer from Kieran Sweeney to the reply of 30 December.
+
+**DECISION**
+
+- The case goes into `-06` as one new vector, V20, in the draft and in the test program (user, 2026-12-31). It is the setup that the new text in Section 11 recommends: verifiers that share one count.
+- V20, proposed text:
+  - Input: "One link: actionClass x, xBudget 1. Two verifiers share one count. Each gets a different signed x call at the same time."
+  - Expected result: "one admitted, one rejected" (Section 4.3).
+  - The mistake it finds: "reads the shared count and increases it in two steps".
+- In the program, V20 needs two controls. With xBudget 2, both calls are admitted. With a store that reads and increases in two steps, the case must fail. The two calls have different nonces, so that the count rejects the call and not the nonce.
+- The test is not written yet. `ietf/v6` is frozen, so the code goes into `ietf/v7`.
+- No rule, step or field changes.
+- List of changes for `-06`, complete. It replaces the lists in the entries of 2026-12-26 to 2026-12-30.
+
+| # | Where | Change | State |
+|---|---|---|---|
+| 1 | Section 2.1, after step 6 | Add: "If the broker answers that the outcome is not known, that alone is no reason for the agent to sign the order again." | decided 2026-12-26 |
+| 2 | Appendix A, Korea | Replace the sentence with: "In Korea, an accredited CA is required by law to check the identity of each applicant before it issues a certificate. Accreditation is voluntary, and this duty does not apply to a CA without it." | decided 2026-12-28 |
+| 3 | Section 11 | Add: "Text from an agent is not authority. What an agent writes about who asked for a call, and why, is context only. It cannot give or widen a grant. The limits come from the verified chain and from the Service's own policy. A Service that needs to know the customer uses the key that signed the root link, not this text." | decided 2026-12-28 |
+| 4 | Section 7 | Add: "A gateway in front of a Service protects an effect only if the agent cannot reach that Service in another way. In practice, the gateway holds the credential that the Service accepts, and the agent does not." Point to Section 6 of the WIMSE draft. | decided 2026-12-30 |
+| 5 | Section 11 | Add: "Verifiers that share no state do not share their counts. Together they can admit more calls than the link allows. A deployment that needs one total uses one verifier for these calls, or verifiers that share one count." | decided 2026-12-30 |
+| 6 | Section 9 | Add: "That draft keeps a server in the path, which holds the credential and the running totals. Here, no issuing server is in the path, and each verifier keeps its own count." | decided 2026-12-30; Kieran Sweeney was asked to correct it, no answer yet |
+| 7 | Test vectors appendix and test program | Add V20, above. Remove the shared count store from the "NOT tested" list only as far as V20 tests it. | decided 2026-12-31 |
+| 8 | `verifier.mjs` | A signature label that is repeated: use the last value, as RFC 9651 says. | open, for `ietf/v7` |
+| 9 | `verifier.mjs` | A signature with one more parameter than Section 3.2 lists is rejected. The draft does not say that it must be. | open, for `ietf/v7` |
+| 10 | `verifier.mjs` | Long scope and checks lists are compared in quadratic time. | open, for `ietf/v7` |
+| 11 | `verifier.mjs` | A deeply nested link is rejected with an exception, not with a step 1 reason. No case covers it. | open, for `ietf/v7` |
+
+- Work that follows from these changes, when `-06` is written: update the case and mutant figures in Implementation Status from a new run, write the "Changes since -05" appendix last, and check the cited version of `draft-sweeney-wimse-credential-delegation` before the post.
+- Dropped or not adopted, do not add again: one run with xBudget 1 in Section 2.1 (2026-12-26), the duty to verify the binding of a named customer (2026-12-28), and the rule that a verifier without the total denies (2026-12-30).
+- `-06` is still not opened. It opens on the user's word.
+
+---
+
 ## 2026-12-30 — Gateways and counts: three additions accepted for -06 (Sections 7, 9 and 11)
 
 **EVIDENCE**
